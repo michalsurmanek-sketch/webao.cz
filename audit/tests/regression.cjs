@@ -230,11 +230,42 @@ const metadataLinks=[
  {getAttribute:name=>({rel:'canonical',href:'https://example.cz/b'}[name]||null)},
  {getAttribute:name=>({rel:'icon',href:'/favicon.ico'}[name]||null)}
 ];
-c.DOMParser=class{parseFromString(html,type){assert.match(html,/<html/i);assert.equal(type,'text/html');return{head:{querySelectorAll:selector=>{assert.equal(selector,'link[rel]');return metadataLinks}}}}};
+function metadataDocument({links=[],metas=[],scripts=[],baseHref=null}={}){
+ return {
+  head:{
+   querySelectorAll(selector){
+    if(selector==='link[rel]')return links;
+    assert.equal(selector,'meta[property],meta[name]');
+    return metas;
+   },
+   querySelector(selector){
+    assert.equal(selector,'base[href]');
+    return baseHref===null?null:{getAttribute(name){assert.equal(name,'href');return baseHref}};
+   }
+  },
+  querySelectorAll(selector){
+   assert.equal(selector,'script[type="application/ld+json"]');
+   return scripts;
+  }
+ };
+}
+c.DOMParser=class{
+ parseFromString(html,type){
+  assert.match(html,/<html/i);
+  assert.equal(type,'text/html');
+  return metadataDocument({
+   links:metadataLinks,
+   metas:[{getAttribute:name=>({property:'og:title',content:'Example'}[name]||null)}],
+   scripts:[{textContent:'{"@type":"WebSite"}'}]
+  });
+ }
+};
 calls=[];c.fetchTimed=async(target,options,timeout)=>{calls.push({target,options,timeout});return{ok:true,status:200,text:async()=> '<!doctype html><html><head><title>Example</title></head></html>'}};
 const htmlMeta=await c.fetchPageHtmlMetadata(new URL('https://example.cz/a?x=1#fragment'));
 assert.equal(calls[0].target,'https://r.jina.ai/https://example.cz/a?x=1');assert.equal(calls[0].options.headers['X-Respond-With'],'html');assert.equal(calls[0].timeout,20000);
 assert.deepEqual(Array.from(htmlMeta.canonical),['https://example.cz/a','https://example.cz/b']);assert.deepEqual(Array.from(htmlMeta.hreflang,item=>[item.lang,item.href]),[['cs','/cs'],['CS','/cs-2']]);
+assert.equal(htmlMeta.social['og:title'],'Example');
+assert.equal(htmlMeta.jsonLd.checked,1);assert.equal(htmlMeta.jsonLd.invalid,0);assert.deepEqual(Array.from(htmlMeta.jsonLd.types),['WebSite']);
 const metadataContext={URL,pageTextWasFetched:page=>page?.raw!==null&&page?.raw!==undefined,areaDefs:[['Technické SEO',20]]};vm.createContext(metadataContext);vm.runInContext(s.slice(s.indexOf('function extractHeadMetadata('),s.indexOf('async function fetchRobotsAwarePage('))+s.slice(s.indexOf('function htmlMetadataFindings('),s.indexOf('function pageInventoryState('))+s.slice(s.indexOf('function scoreAuditAreas('),s.indexOf('function renderReport(')),metadataContext);
 const metadataFindings=metadataContext.htmlMetadataFindings([{url:'https://example.cz/a',raw:'page',htmlMetadata:htmlMeta},{url:'https://example.cz/b',raw:'page',htmlMetadataError:'timeout'},{url:'https://example.cz/c',raw:null}]);
 assert.equal(metadataFindings[0].points,null);assert.equal(metadataFindings[0].coverageExcluded,true);assert.match(metadataFindings[0].detail,/1 z 2 načtených stránek/);assert.match(metadataFindings[0].detail,/správnost canonical cíle/);
@@ -243,7 +274,7 @@ assert.equal(metadataContext.scoreAuditAreas(metadataFindings)[0].tests,0,'HTML 
 const equivalentTargets=metadataContext.htmlMetadataFindings([{url:'https://example.cz/page',raw:'page',htmlMetadata:{canonical:['/canonical','https://EXAMPLE.cz:443/canonical'],hreflang:[{lang:'cs',href:'/cs'},{lang:'CS',href:'https://EXAMPLE.cz:443/cs'}]}}]);
 assert(!equivalentTargets.some(item=>/Více odlišných canonical|Odlišné hreflang cíle/.test(item.name)),'relative and absolute links resolving to the same normalized target must not be reported as conflicts');
 assert.equal(metadataContext.scoreAuditAreas(equivalentTargets)[0].tests,0,'normalized metadata signals must remain excluded from score');
-const extractedBase=metadataContext.extractHeadMetadata({head:{querySelectorAll:()=>[],querySelector:selector=>{assert.equal(selector,'base[href]');return{getAttribute:()=>'/localized/'}}}});
+const extractedBase=metadataContext.extractHeadMetadata(metadataDocument({baseHref:'/localized/'}));
 assert.equal(extractedBase.baseHref,'/localized/');
 for(const baseHref of ['/localized/','https://cdn.example.cz/localized/']){
  const destination=new URL('target',new URL(baseHref,'https://example.cz/page')).href;
@@ -260,14 +291,15 @@ assert.equal(metadataContext.scoreAuditAreas(redirectUnknown)[0].tests,0);
 const longTargets=Array.from({length:200},(_,i)=>'https://example.cz/?value='+'x'.repeat(8000)+i);
 const largeMetadata=metadataContext.htmlMetadataFindings([{url:'https://example.cz/',raw:'page',htmlMetadata:{canonical:longTargets,hreflang:longTargets.map(href=>({lang:'cs',href}))}}]);
 assert(largeMetadata.filter(item=>item.state==='HYPOTÉZA').length===2,'full target identities must still detect both conflicts');
-for(const item of largeMetadata){assert(item.evidence.length<2000,'metadata evidence must stay bounded');assert.match(item.evidence,/Ukázka zkrácena/);}
+for(const item of largeMetadata)assert(item.evidence.length<2000,'metadata evidence must stay bounded');
+for(const item of largeMetadata.filter(item=>item.state==='HYPOTÉZA'||item.name.startsWith('Canonical a hreflang')))assert.match(item.evidence,/Ukázka zkrácena/);
 assert.equal(metadataContext.scoreAuditAreas(largeMetadata)[0].tests,0);
 const unresolvedLarge=metadataContext.htmlMetadataFindings([{url:'https://example.cz/',raw:'page',htmlMetadata:{canonical:longTargets.map(href=>'/relative/'+href),hreflang:[]}}]);
 assert(unresolvedLarge.every(item=>item.evidence.length<2000));
 
 
 
-assert(metadataContext.extractHeadMetadata({head:{querySelectorAll:()=>Array.from({length:205},()=>metadataLinks[4])}}).truncated,'large HTML heads must disclose the metadata collection cap');
+assert(metadataContext.extractHeadMetadata(metadataDocument({links:Array.from({length:205},()=>metadataLinks[4])})).truncated,'large HTML heads must disclose the metadata collection cap');
 c.fetchTimed=async()=>({ok:false,status:503,text:async()=>'unavailable'});await assert.rejects(()=>c.fetchPageHtmlMetadata(new URL('https://example.cz/bad')),/HTML metadata stránky:.*503/);
 c.fetchTimed=async()=>({ok:true,status:200,text:async()=>'Warning: Target URL returned error 404: Not found'});await assert.rejects(()=>c.fetchPageHtmlMetadata(new URL('https://example.cz/not-found')),/HTML metadata stránky:.*404/);
 for(const complete of ['<html><head><!-- </head> --><title>literal &lt;head&gt;</title></head></html>', '<html><head><meta content="</head>"><script>const x="<head>";</script></head></html>'])assert(c.hasExplicitCompleteHead(complete));

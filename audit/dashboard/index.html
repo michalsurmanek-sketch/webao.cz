@@ -1,6 +1,8 @@
 <!doctype html>
 <html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Moje weby | WEBAO Audit</title><meta name="robots" content="noindex"><style>
 *{box-sizing:border-box}body{margin:0;background:#f5f7fa;color:#17251f;font:16px system-ui,sans-serif}header{background:white;border-bottom:1px solid #ddd;padding:18px 5%}a{color:#176b43}main{max-width:1000px;margin:auto;padding:24px 16px}h1{font-size:30px}section{background:white;border:1px solid #dce4df;border-radius:16px;padding:20px;margin:16px 0}button,input,select{font:inherit;padding:12px;border:1px solid #b8c9bf;border-radius:9px}button{background:#176b43;color:white;cursor:pointer}button:disabled{opacity:.5;cursor:default}form{display:flex;gap:8px;flex-wrap:wrap}input{flex:1;min-width:180px}.muted{color:#58665f}.project{padding:14px 0;border-bottom:1px solid #e4e9e6;overflow-wrap:anywhere}.project button{margin:8px 8px 0 0}.audit-compare{align-items:end;margin:12px 0}.audit-compare label{display:grid;gap:4px;max-width:100%}.audit-compare select{background:#fff;color:#17251f;max-width:100%;min-width:0}.audit-history-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:8px 0}.saved-report{border-top:1px solid #dce4df;margin-top:16px;overflow-wrap:anywhere}.saved-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.saved-summary div{background:#eef3ef;border-radius:8px;padding:10px}.saved-summary dt{color:#58665f}.saved-summary dd,.saved-areas dd{margin:0;font-weight:600}.saved-areas div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;border-bottom:1px solid #e4e9e6;padding:6px 0}.saved-finding{border-bottom:1px solid #e4e9e6;padding:8px 0}.saved-finding summary{cursor:pointer}.saved-finding p{white-space:pre-wrap;margin:8px 0}svg{width:100%;height:auto}#status{padding:12px;background:#eef3ef;border-radius:8px}button.secondary{background:white;color:#176b43}
+.audit-history-actions{display:flex;flex-wrap:wrap;gap:8px;max-width:100%}
+.audit-history-actions button{max-width:100%}
 .saved-print-brand{display:none}
 .area-comparison{width:100%;border-collapse:collapse;table-layout:fixed;font-size:.925rem}
 .area-comparison th,.area-comparison td{padding:8px 4px;border-bottom:1px solid #dce4df;text-align:left;vertical-align:top}
@@ -319,6 +321,7 @@ function auditComparisonForm(projectId,audits){
  const selectors=['Výchozí audit','Porovnávaný audit'].map((name,index)=>{
   const label=el('label',name);
   const select=el('select','');
+  select.name=index===0?'before':'after';
   for(const audit of audits){
    const option=el('option',auditDate(audit.created_at));
    option.value=audit.id;
@@ -376,12 +379,28 @@ async function history(id){
   if(active!==id||request!==historyRequest)return;
   $('audits').replaceChildren();
   plotScores(audits);
-  if(audits.length>1)$('audits').append(auditComparisonForm(id,audits));
+  const comparison=audits.length>1?auditComparisonForm(id,audits):null;
+  if(comparison)$('audits').append(comparison);
   if(!audits.length)$('audits').append(el('p','Zatím žádné uložené audity.'));
-  for(const audit of audits){
-   const row=el('div',auditDate(audit.created_at)+' · '+auditScore(audit.score));
+  for(const [index,audit] of audits.entries()){
+   const date=auditDate(audit.created_at);
+   const row=el('div','');
    row.className='audit-history-row';
-   row.append(btn('Otevřít report',()=>openSavedReport(id,audit.id)));
+   const actions=el('div','');
+   actions.className='audit-history-actions';
+   actions.append(btn('Otevřít report',()=>openSavedReport(id,audit.id)));
+   const previous=audits[index+1];
+   if(previous){
+    const compare=btn('Porovnat s předchozím',()=>{
+     comparison.elements.namedItem('before').value=previous.id;
+     comparison.elements.namedItem('after').value=audit.id;
+     comparison.requestSubmit();
+    });
+    compare.className='secondary';
+    compare.setAttribute('aria-label','Porovnat s předchozím · '+date);
+    actions.append(compare);
+   }
+   row.append(el('span',date+' · '+auditScore(audit.score)),actions);
    $('audits').append(row);
   }
  }catch(error){

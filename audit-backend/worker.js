@@ -15,8 +15,46 @@ async function readBody(request,max){
  const reader=request.body?.getReader();if(!reader)throw Error('body');let size=0;const decoder=new TextDecoder('utf-8',{fatal:true});let text='';
  try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>max){await reader.cancel();throw Error('size')}text+=decoder.decode(value,{stream:true})}return JSON.parse(text+decoder.decode())}finally{reader.releaseLock()}
 }
+async function measurePageSpeed(request,url,env){
+ if(request.method!=='GET')return json({error:'Method not allowed'},405);
+ if(request.headers.get('Origin')!=='https://webao.cz')return json({error:'Origin not allowed'},403);
+ if(!env.PAGESPEED_API_KEY||!env.PAGESPEED_LIMIT)return json({error:'PageSpeed service not configured'},501);
+ const strategy=url.searchParams.get('strategy');
+ const address=url.searchParams.get('url');
+ let target;
+ try{
+  if(!address||address.length>2048||!['mobile','desktop'].includes(strategy))throw Error();
+  target=new URL(address);
+  if(!['https:','http:'].includes(target.protocol)||target.username||target.password||target.port||
+     !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]*$/i.test(target.hostname)||
+     /\.(?:localhost|local|internal|test|invalid|example|onion)$/i.test(target.hostname))throw Error();
+  target.hash='';
+ }catch{return json({error:'Neplatná veřejná adresa nebo typ měření.'},400)}
+ const ip=request.headers.get('CF-Connecting-IP');
+ if(!ip)return json({error:'PageSpeed service unavailable'},503);
+ try{
+  const {success}=await env.PAGESPEED_LIMIT.limit({key:ip});
+  if(!success)return json({error:'Byl dosažen limit požadavků na měření.'},429);
+  const endpoint=new URL('https://www.googleapis.com/pagespeedonline/v5/runPagespeed');
+  endpoint.searchParams.set('url',target.href);
+  endpoint.searchParams.set('strategy',strategy);
+  endpoint.searchParams.set('locale','cs');
+  for(const category of ['performance','accessibility','best-practices','seo'])endpoint.searchParams.append('category',category);
+  const result=await fetch(endpoint.href,{
+   headers:{Accept:'application/json','x-goog-api-key':env.PAGESPEED_API_KEY},
+   redirect:'error',
+   signal:AbortSignal.timeout(42000)
+  });
+  if(result.ok)return new Response(result.body,{headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
+  await result.body?.cancel();
+  if(result.status===429)return json({error:'Google PageSpeed Insights omezil počet požadavků nebo vyčerpal kvótu.'},429);
+  if(result.status===401||result.status===403)return json({error:'Google odmítl konfiguraci měření PageSpeed.'},503);
+  return json({error:'Google PageSpeed Insights nevrátil měření.'},result.status===400?400:502);
+ }catch{return json({error:'Služba PageSpeed teď není dostupná.'},502)}
+}
 async function handle(request,env){
  const url=new URL(request.url);
+ if(url.pathname==='/pagespeed')return measurePageSpeed(request,url,env);
  if(request.method==='GET'&&url.pathname==='/health'){
  try{const row=await env.DB.prepare('SELECT 1 AS ok').first();return json({status:row?.ok===1?'ok':'unavailable'},row?.ok===1?200:503)}catch{return json({status:'unavailable'},503)}
  }
@@ -60,10 +98,14 @@ async function handle(request,env){
  if(match[2]&&request.method==='GET'){const {results}=await env.DB.prepare('SELECT id,score,created_at FROM audits WHERE project_id=? ORDER BY created_at DESC LIMIT 100').bind(project.id).all();return json({audits:results})}
  if(match[2]&&request.method==='POST'){
  let body;try{body=await readBody(request,500000)}catch{return json({error:'Invalid body'},400)}
- if(!body.report||typeof body.report!=='object'||!Number.isInteger(body.score)||body.score<0||body.score>100)return json({error:'Invalid audit'},400);
- const id=crypto.randomUUID(),report=JSON.stringify(body.report);
- const result=await env.DB.prepare('INSERT INTO audits(id,project_id,score,report_json) SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM projects WHERE id=? AND user_id=?) AND (SELECT COUNT(*) FROM audits WHERE project_id=?)<100').bind(id,project.id,body.score,report,project.id,user.id,project.id).run();
- if(!result.meta.changes)return json({error:'Audit limit or project unavailable'},409);
+ if(!body?.report||typeof body.report!=='object'||(body.score!==null&&(!Number.isInteger(body.score)||body.score<0||body.score>100)))return json({error:'Invalid audit'},400);
+ if(body.auditId!==undefined&&(typeof body.auditId!=='string'||!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(body.auditId)))return json({error:'Invalid audit ID'},400);
+ const id=body.auditId??crypto.randomUUID(),report=JSON.stringify(body.report);
+ const result=await env.DB.prepare('INSERT INTO audits(id,project_id,score,report_json) SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM projects WHERE id=? AND user_id=?) AND (SELECT COUNT(*) FROM audits WHERE project_id=?)<100 ON CONFLICT(id) DO NOTHING').bind(id,project.id,body.score,report,project.id,user.id,project.id).run();
+ if(!result.meta.changes){
+  const saved=await env.DB.prepare('SELECT a.id FROM audits a JOIN projects p ON p.id=a.project_id WHERE a.id=? AND p.id=? AND p.user_id=? AND a.report_json=? AND a.score IS ?').bind(id,project.id,user.id,report,body.score).first();
+  return saved?json({id}):json({error:'Audit limit or project unavailable'},409);
+ }
  return json({id},201);
  }
  }

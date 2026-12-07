@@ -549,6 +549,44 @@ function renderReport(host,findings,pages=[],crawlMeta={},competitors=[],brandin
  initFindingWorkControls(host);
  initFindingFilters();
  initRepairTemplates();
+ if(typeof attachProjectSave==='function')attachProjectSave();
+}
+function attachProjectSave(){
+ if(!window.opener)return;
+ const params=new URLSearchParams(location.hash.slice(1));
+ if(params.get('source')!=='project')return;
+ const expectedHost=normalize(params.get('domain')||'')?.hostname;
+ const data=window.currentAuditData;
+ if(data.host!==expectedHost)return;
+ const button=document.createElement('button');
+ button.type='button';
+ button.textContent='Uložit do projektu';
+ const status=document.createElement('span');
+ status.setAttribute('role','status');
+ const actions=out.querySelector('.report-actions');
+ actions.append(button,status);
+ const auditId=crypto.randomUUID();
+ button.addEventListener('click',()=>{
+  if(window.opener.closed){status.textContent='Přehled projektů je zavřený. Otevřete audit z projektu znovu.';return}
+  const {host,checkedAt,ruleVersion,coverage,score,grade,areas,findings}=data;
+  const report={host,checkedAt,ruleVersion,coverage,score,grade,areas,findings:findings.map(({area,name,url,state,severity,points,detail})=>({area,name,url,state,severity,points,detail}))};
+  if(new TextEncoder().encode(JSON.stringify(report)).byteLength>490000){status.textContent='Výsledek je příliš velký pro uložení do historie. Použijte PDF nebo CSV.';return}
+  button.disabled=true;
+  status.textContent='Ukládám…';
+  const timeout=setTimeout(()=>complete('Přehled projektů neodpověděl. Zkontrolujte historii v původní kartě.'),30000);
+  const receive=event=>{
+   if(event.origin!==location.origin||event.source!==window.opener||event.data?.type!=='webao-audit-saved')return;
+   complete(event.data.error);
+  };
+  function complete(error){
+   clearTimeout(timeout);
+   window.removeEventListener('message',receive);
+   status.textContent=error||'Audit je uložený v historii projektu.';
+   button.disabled=!error;
+  }
+  window.addEventListener('message',receive);
+  window.opener.postMessage({type:'webao-audit-save',auditId,report},location.origin);
+ });
 }
 async function getReportBranding(){
  const company=document.querySelector('#reportCompany').value.trim();
@@ -1005,7 +1043,23 @@ async function queryPageSpeed(pageUrl,strategy,maxAttempts=2){
  let lastError;
  for(let attempt=1;attempt<=maxAttempts;attempt++){
   try{
-   const response=await fetchTimed(endpoint.href,{headers:{Accept:'application/json'}},45000);
+   const options={headers:{Accept:'application/json'}};
+   let response;
+   if(typeof location!=='undefined'&&location.origin==='https://webao.cz'){
+    const workerUrl=new URL('https://webao-audit-api.michalsurmanek.workers.dev/pagespeed');
+    workerUrl.searchParams.set('url',pageUrl.href);
+    workerUrl.searchParams.set('strategy',strategy);
+    try{
+     const workerResponse=await fetchTimed(workerUrl.href,options,45000);
+     if([404,501].includes(workerResponse.status)){
+      timedResponseControllers.get(workerResponse)?.controller.abort();
+      timedResponseControllers.delete(workerResponse);
+     }else response=workerResponse;
+    }catch(error){
+     if(!(error instanceof TypeError))throw error;
+    }
+   }
+   if(!response)response=await fetchTimed(endpoint.href,options,45000);
    let payload={};try{payload=await readTimedResponse(response,'json',45000)}catch(error){
     const failure=new Error(error&&error.name==='AbortError'?'Požadavek PageSpeed překročil limit 45 sekund.':'Odpověď PageSpeed se nepodařilo přečíst.');
     if(response.status>=400&&response.status<500)failure.retryable=false;
@@ -2017,6 +2071,13 @@ form.addEventListener('submit',async event=>{
   submitButton.innerHTML='Zkontrolovat web <span aria-hidden="true">→</span>';
  }
 });
+if(typeof window!=='undefined'&&window.opener){
+ const projectParams=new URLSearchParams(location.hash.slice(1));
+ if(projectParams.get('source')==='project'){
+  const projectAddress=normalize(projectParams.get('domain')||'');
+  if(projectAddress)document.querySelector('#domain').value=projectAddress.href;
+ }
+}
 </script>
 </body></html>
 

@@ -551,6 +551,24 @@ function renderReport(host,findings,pages=[],crawlMeta={},competitors=[],brandin
  initRepairTemplates();
  if(typeof attachProjectSave==='function')attachProjectSave();
 }
+function buildProjectAuditReport(data){
+ const {host,checkedAt,ruleVersion,coverage,score,grade,areas,findings,crawlMeta}=data;
+ const report={host,checkedAt,ruleVersion,coverage,score,grade,areas,findings:findings.map(item=>{
+  const {area,name,url,state,severity,points,detail}=item;
+  const recommendation=item.action||(item.ok===false&&Number.isFinite(points)?advice(item):undefined);
+  return {area,name,url,state,severity,points,detail,recommendation};
+ })};
+ const sources=crawlMeta?.sourceStatuses;
+ if(sources?.length)report.sources=sources.map(({name,status,detail})=>({name,status,detail}));
+ const encoder=new TextEncoder();
+ const fits=()=>encoder.encode(JSON.stringify(report)).byteLength<=490000;
+ if(fits())return report;
+ // Keep the original findings usable even if the expanded report exceeds the API limit.
+ for(const item of report.findings)delete item.recommendation;
+ if(fits())return report;
+ delete report.sources;
+ return fits()?report:null;
+}
 function attachProjectSave(){
  if(!window.opener)return;
  const params=new URLSearchParams(location.hash.slice(1));
@@ -568,9 +586,8 @@ function attachProjectSave(){
  const auditId=crypto.randomUUID();
  button.addEventListener('click',()=>{
   if(window.opener.closed){status.textContent='Přehled projektů je zavřený. Otevřete audit z projektu znovu.';return}
-  const {host,checkedAt,ruleVersion,coverage,score,grade,areas,findings}=data;
-  const report={host,checkedAt,ruleVersion,coverage,score,grade,areas,findings:findings.map(({area,name,url,state,severity,points,detail})=>({area,name,url,state,severity,points,detail}))};
-  if(new TextEncoder().encode(JSON.stringify(report)).byteLength>490000){status.textContent='Výsledek je příliš velký pro uložení do historie. Použijte PDF nebo CSV.';return}
+  const report=buildProjectAuditReport(data);
+  if(!report){status.textContent='Výsledek je příliš velký pro uložení do historie. Použijte PDF nebo CSV.';return}
   button.disabled=true;
   status.textContent='Ukládám…';
   const timeout=setTimeout(()=>complete('Přehled projektů neodpověděl. Zkontrolujte historii v původní kartě.'),30000);

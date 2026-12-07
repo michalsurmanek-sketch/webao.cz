@@ -2,6 +2,10 @@
 <html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Moje weby | WEBAO Audit</title><meta name="robots" content="noindex"><style>
 *{box-sizing:border-box}body{margin:0;background:#f5f7fa;color:#17251f;font:16px system-ui,sans-serif}header{background:white;border-bottom:1px solid #ddd;padding:18px 5%}a{color:#176b43}main{max-width:1000px;margin:auto;padding:24px 16px}h1{font-size:30px}section{background:white;border:1px solid #dce4df;border-radius:16px;padding:20px;margin:16px 0}button,input,select{font:inherit;padding:12px;border:1px solid #b8c9bf;border-radius:9px}button{background:#176b43;color:white;cursor:pointer}button:disabled{opacity:.5;cursor:default}form{display:flex;gap:8px;flex-wrap:wrap}input{flex:1;min-width:180px}.muted{color:#58665f}.project{padding:14px 0;border-bottom:1px solid #e4e9e6;overflow-wrap:anywhere}.project button{margin:8px 8px 0 0}.audit-compare{align-items:end;margin:12px 0}.audit-compare label{display:grid;gap:4px;max-width:100%}.audit-compare select{background:#fff;color:#17251f;max-width:100%;min-width:0}.audit-history-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:8px 0}.saved-report{border-top:1px solid #dce4df;margin-top:16px;overflow-wrap:anywhere}.saved-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.saved-summary div{background:#eef3ef;border-radius:8px;padding:10px}.saved-summary dt{color:#58665f}.saved-summary dd,.saved-areas dd{margin:0;font-weight:600}.saved-areas div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;border-bottom:1px solid #e4e9e6;padding:6px 0}.saved-finding{border-bottom:1px solid #e4e9e6;padding:8px 0}.saved-finding summary{cursor:pointer}.saved-finding p{white-space:pre-wrap;margin:8px 0}svg{width:100%;height:auto}#status{padding:12px;background:#eef3ef;border-radius:8px}button.secondary{background:white;color:#176b43}
 .saved-print-brand{display:none}
+.area-comparison{width:100%;border-collapse:collapse;table-layout:fixed;font-size:.925rem}
+.area-comparison th,.area-comparison td{padding:8px 4px;border-bottom:1px solid #dce4df;text-align:left;vertical-align:top}
+.area-comparison th:first-child{width:32%}
+.area-comparison thead{background:#eef3ef}
 @media print{
  .printing-saved-report{background:white;color:black;font-size:11pt}
  .printing-saved-report>header,.printing-saved-report main>*:not(#history),.printing-saved-report #history>*:not(#report),.printing-saved-report #report button{display:none!important}
@@ -10,6 +14,7 @@
  .printing-saved-report h3,.printing-saved-report h4,.printing-saved-report summary{break-after:avoid}
  .printing-saved-report .saved-summary div,.printing-saved-report .saved-areas div{break-inside:avoid}
  .printing-saved-report .saved-finding li{break-inside:avoid}
+ .printing-saved-report .area-comparison tr{break-inside:avoid}
  .printing-saved-report .saved-summary div{background:white;border:1px solid #dce4df}
 }
 </style></head><body><header><strong>WEBAO Audit</strong> · <a href="../">Veřejný audit</a></header><main><h1>Moje weby</h1><p class="muted">Spravujte projekty a sledujte vývoj jejich výsledků.</p><p id="status" role="status">Načítám přihlášení…</p><div id="signin"></div><button id="logout" hidden>Odhlásit se</button><section><h2>Nový projekt</h2><form id="add"><input name="url" type="url" placeholder="https://vas-web.cz" required disabled><input name="name" placeholder="Název projektu" maxlength="200" disabled><button disabled>Přidat web</button></form></section><section><h2>Vaše projekty</h2><div id="projects" class="muted">Po přihlášení se zobrazí vaše weby.</div></section><section id="history" hidden><h2>Historie auditů</h2><div id="chart"></div><div id="audits"></div><article id="report" class="saved-report" aria-label="Uložený report" hidden></article></section></main><script type="module">
@@ -40,8 +45,9 @@ window.addEventListener('message',async event=>{
  if(token&&reportWindow===target)await history(target.projectId).catch(error=>status(error.message));
 });
 const percent=new Intl.NumberFormat('cs-CZ',{maximumFractionDigits:1});
+const signedPoints=new Intl.NumberFormat('cs-CZ',{maximumFractionDigits:1,signDisplay:'exceptZero'});
 function auditScore(value){
- return Number.isFinite(value)&&value>=0&&value<=100?percent.format(value)+' / 100':'Nezměřeno';
+ return validAuditScore(value)?percent.format(value)+' / 100':'Nezměřeno';
 }
 function auditCoverage(value){
  return Number.isFinite(value)&&value>=0&&value<=100?percent.format(value)+' % z váhy auditu':'Neuvedeno';
@@ -169,8 +175,48 @@ function compareSavedAudits(before,after){
  if(!first.comparisonKey||!second.comparisonKey)return {reason:'U jednoho z auditů chybí údaje potřebné k porovnání rozsahu měření.'};
  if(first.comparisonKey!==second.comparisonKey)return {reason:'Audity mají jiný rozsah změřených kontrol nebo vzorek stránek.'};
  const beforeScore=first.score??before.score,afterScore=second.score??after.score;
- if([beforeScore,afterScore].some(value=>!Number.isFinite(value)||value<0||value>100))return {reason:'U jednoho z auditů chybí skóre měřených kontrol.'};
+ if(!validAuditScore(beforeScore)||!validAuditScore(afterScore))return {reason:'U jednoho z auditů chybí skóre měřených kontrol.'};
  return {delta:afterScore-beforeScore};
+}
+function validAuditScore(value){
+ return Number.isFinite(value)&&value>=0&&value<=100;
+}
+function renderAreaComparison(output,before,after,showDelta){
+ const scores=report=>new Map((Array.isArray(report?.areas)?report.areas:[])
+  .filter(area=>typeof area?.name==='string'&&area.name.trim())
+  .map(area=>[area.name,area.score]));
+ const first=scores(before),second=scores(after);
+ const names=new Set([...first.keys(),...second.keys()]);
+ const heading=el('h4','Porovnání podle oblastí');
+ heading.id='audit-area-comparison';
+ output.append(heading);
+ if(!names.size){
+  output.append(el('p','Uložené audity neobsahují skóre podle oblastí.'));
+  return;
+ }
+ const table=el('table','');
+ table.className='area-comparison';
+ table.setAttribute('aria-labelledby',heading.id);
+ const header=table.createTHead().insertRow();
+ const labels=['Oblast','Výchozí audit','Porovnávaný audit'];
+ if(showDelta)labels.push('Změna (body)');
+ for(const label of labels){
+  const cell=el('th',label);
+  cell.scope='col';
+  header.append(cell);
+ }
+ const body=table.createTBody();
+ for(const name of names){
+  const initial=first.get(name),current=second.get(name);
+  const row=body.insertRow(),label=el('th',name);
+  label.scope='row';
+  row.append(label,el('td',auditScore(initial)),el('td',auditScore(current)));
+  if(showDelta){
+   const change=validAuditScore(initial)&&validAuditScore(current)?signedPoints.format(current-initial):'—';
+   row.append(el('td',change));
+  }
+ }
+ output.append(table);
 }
 function compareAuditFindings(before,after){
  if(!Array.isArray(before?.findings)||!Array.isArray(after?.findings))return null;
@@ -246,7 +292,7 @@ async function openAuditComparison(projectId,beforeId,afterId){
   const result=compareSavedAudits(before,after);
   const explanation=result.reason
    ?result.reason+' Změnu skóre proto nepočítáme.'
-   :'Změna skóre měřených kontrol: '+(result.delta>0?'+':'')+percent.format(result.delta)+' bodů při stejném rozsahu a metodice.';
+   :'Změna skóre měřených kontrol: '+signedPoints.format(result.delta)+' bodů při stejném rozsahu a metodice.';
   const summary=el('dl','');
   summary.className='saved-summary';
   for(const [label,audit] of [['Výchozí audit',before],['Porovnávaný audit',after]]){
@@ -260,6 +306,7 @@ async function openAuditComparison(projectId,beforeId,afterId){
   output.replaceChildren(printBrand(),heading);
   if(typeof host==='string'&&host)output.append(el('p',host));
   output.append(el('p',explanation),summary,printReportButton('WEBAO-Porovnani',host,[before,after]));
+  renderAreaComparison(output,before.report,after.report,!result.reason);
   renderFindingComparison(output,before.report,after.report);
   heading.focus();
  }catch(error){

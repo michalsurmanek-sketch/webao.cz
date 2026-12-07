@@ -162,6 +162,64 @@ function compareSavedAudits(before,after){
  if([beforeScore,afterScore].some(value=>!Number.isFinite(value)||value<0||value>100))return {reason:'U jednoho z auditů chybí skóre měřených kontrol.'};
  return {delta:afterScore-beforeScore};
 }
+function compareAuditFindings(before,after){
+ if(!Array.isArray(before?.findings)||!Array.isArray(after?.findings))return null;
+ const hasPriorities=report=>Array.isArray(report.priorityFindingIndexes)&&report.priorityFindingIndexes.every(index=>
+  Number.isInteger(index)&&index>=0&&index<report.findings.length);
+ // Apply the same rules to both sides when one report predates stored priorities.
+ const usesSavedPriorities=hasPriorities(before)&&hasPriorities(after);
+ const collect=report=>{
+  const indexes=usesSavedPriorities?new Set(report.priorityFindingIndexes):null;
+  const items=new Map();
+  report.findings.forEach((item,index)=>{
+   if(typeof item?.name!=='string'||!item.name.trim())return;
+   const flaggedSeverity=['Kritická','Závažná','Střední'].includes(item.severity);
+   const recordedIssue=['DOPORUČENÍ','K PROVĚŘENÍ'].includes(item.state)||
+    (Number.isFinite(item.points)&&item.points>=0&&item.points<100);
+   const priority=indexes?indexes.has(index):item.state==='OPRAVIT'||(flaggedSeverity&&recordedIssue);
+   if(!priority)return;
+   const key=JSON.stringify([item.area??'',item.name,item.url??'']);
+   if(!items.has(key))items.set(key,item);
+  });
+  return items;
+ };
+ const first=collect(before),second=collect(after);
+ return {
+  added:[...second].filter(([key])=>!first.has(key)).map(([,item])=>item),
+  retained:[...second].filter(([key])=>first.has(key)).map(([,item])=>item),
+  absent:[...first].filter(([key])=>!second.has(key)).map(([,item])=>item),
+  usesSavedPriorities
+ };
+}
+function renderFindingComparison(output,before,after){
+ output.append(el('h4','Změny prioritních nálezů'));
+ const changes=compareAuditFindings(before,after);
+ if(!changes){
+  output.append(el('p','U jednoho z auditů chybí seznam nálezů.'));
+  return;
+ }
+ output.append(el('p','Nález, který v dalším reportu chybí, mohl zmizet i kvůli jinému rozsahu nebo nedostupnému měření.'));
+ if(!changes.usesSavedPriorities)output.append(el('p','Výběr nálezů u této dvojice vychází z uloženého stavu, závažnosti a bodů.'));
+ for(const [label,items] of [
+  ['Přibyly',changes.added],['Přetrvávají',changes.retained],['V dalším reportu chybí',changes.absent]
+ ]){
+  const group=el('details','');
+  group.className='saved-finding';
+  group.append(el('summary',label+' ('+items.length+')'));
+  if(items.length){
+   const list=el('ul','');
+   for(const item of items){
+    const row=el('li','');
+    row.append(el('strong',item.name));
+    const context=[item.area,item.url].filter(value=>typeof value==='string'&&value).join(' · ');
+    if(context)row.append(el('p',context));
+    list.append(row);
+   }
+   group.append(list);
+  }else group.append(el('p','Žádné nálezy v této skupině.'));
+  output.append(group);
+ }
+}
 async function openAuditComparison(projectId,beforeId,afterId){
  const request=++reportRequest;
  const output=$('report');
@@ -189,6 +247,7 @@ async function openAuditComparison(projectId,beforeId,afterId){
    summary.append(run);
   }
   output.replaceChildren(heading,el('p',explanation),summary);
+  renderFindingComparison(output,before.report,after.report);
   heading.focus();
  }catch(error){
   if(active===projectId&&request===reportRequest)loading.textContent=error.message;

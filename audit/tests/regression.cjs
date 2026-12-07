@@ -910,7 +910,8 @@ console.log('PASS: PageSpeed cache rejects future, expired and malformed timesta
 (()=>{
  const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
  const html=fs.readFileSync(require('node:path').join(__dirname,'../index.html'),'utf8');
- const source=html.slice(html.indexOf('function buildProjectAuditReport('),html.indexOf('function attachProjectSave('));
+ const source=html.slice(html.indexOf('function isPriorityFinding('),html.indexOf('function pageSpeedProvenanceDetail('))+
+  html.slice(html.indexOf('function buildProjectAuditReport('),html.indexOf('function attachProjectSave('));
  const context=vm.createContext({TextEncoder,advice:()=> 'Ověřte údaje v HTML.'});
  vm.runInContext(source,context);
  const sourceStatus={name:'PageSpeed',status:'Odpovědi získány',detail:'Mobil: uložený výsledek.'};
@@ -918,6 +919,7 @@ console.log('PASS: PageSpeed cache rejects future, expired and malformed timesta
  const fixture={host:'webao.cz',findings:[finding],crawlMeta:{sourceStatuses:[sourceStatus]}};
  const report=context.buildProjectAuditReport(fixture);
  assert.equal(report.findings[0].recommendation,'Ověřte údaje v HTML.');
+ assert.deepEqual(Array.from(report.priorityFindingIndexes),[0]);
  assert.equal(report.findings[0].evidence,undefined);
  assert.equal(report.sources[0].detail,sourceStatus.detail);
  assert.equal(finding.recommendation,undefined);
@@ -963,3 +965,28 @@ console.log('PASS: PageSpeed cache rejects future, expired and malformed timesta
  }
  console.log('PASS: comparisons only calculate a score delta for matching methodology and scope');
 })().catch(error=>{console.error(error);process.exitCode=1;});
+
+(()=>{
+ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+ const dashboard=fs.readFileSync(require('node:path').join(__dirname,'../dashboard/index.html'),'utf8');
+ const source=dashboard.slice(dashboard.indexOf('function compareAuditFindings('),dashboard.indexOf('function renderFindingComparison('));
+ const c=vm.createContext({});vm.runInContext(source,c);
+ const a={area:'SEO',name:'Titulek',url:'https://example.cz/a',severity:'Nízká',points:40};
+ const b={area:'SEO',name:'Titulek',url:'https://example.cz/b',severity:'Závažná',state:'OPRAVIT'};
+ const common={area:'DNS',name:'MX záznamy',state:'K PROVĚŘENÍ',severity:'Závažná'};
+ const uncertain={area:'DNS',name:'DKIM',state:'NELZE OVĚŘIT',severity:'Informační'};
+ const before={findings:[a,a,common,uncertain],priorityFindingIndexes:[0,1,2]};
+ const after={findings:[b,common,uncertain],priorityFindingIndexes:[0,1]};
+ const matched=c.compareAuditFindings(before,after);
+ assert(matched.usesSavedPriorities);
+ assert.deepEqual(Array.from(matched.added),[b]);
+ assert.deepEqual(Array.from(matched.retained),[common]);
+ assert.deepEqual(Array.from(matched.absent),[a]);
+ const older=c.compareAuditFindings({findings:before.findings},after);
+ assert.equal(older.usesSavedPriorities,false);
+ assert.deepEqual(Array.from(older.added),[b]);
+ assert.deepEqual(Array.from(older.retained),[common]);
+ assert.equal(older.absent.length,0);
+ assert.equal(c.compareAuditFindings({},after),null);
+ console.log('PASS: audit comparison distinguishes new, retained and absent findings and matches each URL separately');
+})();

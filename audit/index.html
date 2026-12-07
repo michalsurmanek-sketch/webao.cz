@@ -562,11 +562,13 @@ async function projectComparisonKey(scope){
 }
 function buildProjectAuditReport(data,comparisonKey){
  const {host,checkedAt,ruleVersion,coverage,score,grade,areas,findings,crawlMeta}=data;
+ const priorityFindingIndexes=[];
+ findings.forEach((item,index)=>{if(isPriorityFinding(item))priorityFindingIndexes.push(index)});
  const report={host,checkedAt,ruleVersion,comparisonKey,coverage,score,grade,areas,findings:findings.map(item=>{
   const {area,name,url,state,severity,points,detail}=item;
   const recommendation=item.action||(item.ok===false&&Number.isFinite(points)?advice(item):undefined);
   return {area,name,url,state,severity,points,detail,recommendation};
- })};
+ }),priorityFindingIndexes};
  const sources=crawlMeta?.sourceStatuses;
  if(sources?.length)report.sources=sources.map(({name,status,detail})=>({name,status,detail}));
  const encoder=new TextEncoder();
@@ -576,6 +578,8 @@ function buildProjectAuditReport(data,comparisonKey){
  for(const item of report.findings)delete item.recommendation;
  if(fits())return report;
  delete report.sources;
+ if(fits())return report;
+ delete report.priorityFindingIndexes;
  return fits()?report:null;
 }
 function attachProjectSave(){

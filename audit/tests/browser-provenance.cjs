@@ -45,9 +45,13 @@ const {chromium}=require('playwright');
   const savedPage=await browser.newPage({viewport:{width:390,height:900}}),errors=[];
   savedPage.on('pageerror',error=>errors.push(error.message));
   const savedAudit={id:'audit-one',created_at:1796630000,score:85,report:{
-   host:'example.cz',score:85,coverage:50,ruleVersion:'fixture',
+   host:'example.cz',score:85,coverage:50,ruleVersion:'fixture',comparisonKey:'new-scope',priorityFindingIndexes:[0],
    sources:[{name:'PageSpeed',status:'Uložený výsledek',detail:'Čas měření: 2026-12-07T10:00:00Z.'}],
    findings:[{name:'Kontrola HTML',detail:'Popis v uloženém reportu.',recommendation:'Ověřte titulek.'}]
+  }};
+  const olderAudit={id:'audit-older',created_at:1796620000,score:80,report:{
+   host:'example.cz',score:80,coverage:40,ruleVersion:'fixture',comparisonKey:'older-scope',priorityFindingIndexes:[0],
+   findings:[{name:'Kontrola odkazů',detail:'Nález ve výchozím reportu.'}]
   }};
   await savedPage.addInitScript(()=>{ window.print=()=>{}; });
   await savedPage.route('**/*',route=>{
@@ -63,8 +67,9 @@ const {chromium}=require('playwright');
      '/auth/config':{googleClientId:'fixture.apps.googleusercontent.com'},
      '/api/me':{user:{email:'fixture@example.cz'}},
      '/api/projects':{projects:[{id:'one',name:'Projekt pouze na obrazovce',url:'https://example.cz/'}]},
-     '/api/projects/one/audits':{audits:[savedAudit]},
-     '/api/projects/one/audits/audit-one':{audit:savedAudit}
+     '/api/projects/one/audits':{audits:[savedAudit,olderAudit]},
+     '/api/projects/one/audits/audit-one':{audit:savedAudit},
+     '/api/projects/one/audits/audit-older':{audit:olderAudit}
     };
     const headers={'access-control-allow-origin':'*','access-control-allow-headers':'authorization,content-type'};
     if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers});
@@ -75,7 +80,7 @@ const {chromium}=require('playwright');
   await savedPage.goto('https://fixture.test/audit/dashboard/');
   await savedPage.getByRole('button',{name:'Fixture sign-in'}).click();
   await savedPage.getByRole('button',{name:'Historie'}).click();
-  await savedPage.getByRole('button',{name:'Otevřít report'}).click();
+  await savedPage.getByRole('button',{name:'Otevřít report'}).first().click();
   const print=savedPage.getByRole('button',{name:'Uložit jako PDF'});
   const sourceDetail=savedPage.getByText('Čas měření: 2026-12-07T10:00:00Z.');
   const findingDetail=savedPage.getByText('Popis v uloženém reportu.');
@@ -98,8 +103,16 @@ const {chromium}=require('playwright');
   assert.equal(await savedPage.title(),title);
   assert(await sourceDetail.isVisible(),'pre-opened details remain open');
   assert.equal(await findingDetail.isVisible(),false,'previously closed findings are restored');
+  await savedPage.getByRole('button',{name:'Porovnat audity'}).click();
+  await savedPage.getByRole('heading',{name:'Změny prioritních nálezů'}).waitFor();
+  assert(await savedPage.getByText('Audity mají jiný rozsah změřených kontrol nebo vzorek stránek.',{exact:false}).isVisible());
+  await savedPage.getByText('Přibyly (1)',{exact:true}).click();
+  assert(await savedPage.getByText('Kontrola HTML',{exact:true}).isVisible());
+  await savedPage.getByText('V dalším reportu chybí (1)',{exact:true}).click();
+  assert(await savedPage.getByText('Kontrola odkazů',{exact:true}).isVisible());
   assert.deepEqual(errors,[]);
   await savedPage.close();
   console.log('PASS saved audit PDF: provenance, findings, print isolation and restoration');
+  console.log('PASS saved audit comparison: finding changes remain visible across different measurement scopes');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

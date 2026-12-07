@@ -42,5 +42,64 @@ const {chromium}=require('playwright');
    assert.deepEqual(errors,[]);await page.close();
    console.log(`PASS PageSpeed source provenance screen/print: width=${width}`);
   }
+  const savedPage=await browser.newPage({viewport:{width:390,height:900}}),errors=[];
+  savedPage.on('pageerror',error=>errors.push(error.message));
+  const savedAudit={id:'audit-one',created_at:1796630000,score:85,report:{
+   host:'example.cz',score:85,coverage:50,ruleVersion:'fixture',
+   sources:[{name:'PageSpeed',status:'Uložený výsledek',detail:'Čas měření: 2026-12-07T10:00:00Z.'}],
+   findings:[{name:'Kontrola HTML',detail:'Popis v uloženém reportu.',recommendation:'Ověřte titulek.'}]
+  }};
+  await savedPage.addInitScript(()=>{ window.print=()=>{}; });
+  await savedPage.route('**/*',route=>{
+   const url=new URL(route.request().url());
+   if(url.href==='https://fixture.test/audit/dashboard/')return route.fulfill({contentType:'text/html',body:fs.readFileSync(path.join(__dirname,'../dashboard/index.html'),'utf8')});
+   if(url.href==='https://accounts.google.com/gsi/client')return route.fulfill({contentType:'text/javascript',body:`window.google={accounts:{id:{
+    initialize(config){this.callback=config.callback},
+    renderButton(node){const button=document.createElement('button');button.textContent='Fixture sign-in';button.onclick=()=>this.callback({credential:'fixture'});node.append(button)},
+    disableAutoSelect(){}
+   }}};`});
+   if(url.hostname==='webao-audit-api.michalsurmanek.workers.dev'){
+    const data={
+     '/auth/config':{googleClientId:'fixture.apps.googleusercontent.com'},
+     '/api/me':{user:{email:'fixture@example.cz'}},
+     '/api/projects':{projects:[{id:'one',name:'Projekt pouze na obrazovce',url:'https://example.cz/'}]},
+     '/api/projects/one/audits':{audits:[savedAudit]},
+     '/api/projects/one/audits/audit-one':{audit:savedAudit}
+    };
+    const headers={'access-control-allow-origin':'*','access-control-allow-headers':'authorization,content-type'};
+    if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers});
+    return route.fulfill({status:Object.hasOwn(data,url.pathname)?200:404,headers,json:data[url.pathname]??{}});
+   }
+   return route.abort();
+  });
+  await savedPage.goto('https://fixture.test/audit/dashboard/');
+  await savedPage.getByRole('button',{name:'Fixture sign-in'}).click();
+  await savedPage.getByRole('button',{name:'Historie'}).click();
+  await savedPage.getByRole('button',{name:'Otevřít report'}).click();
+  const print=savedPage.getByRole('button',{name:'Uložit jako PDF'});
+  const sourceDetail=savedPage.getByText('Čas měření: 2026-12-07T10:00:00Z.');
+  const findingDetail=savedPage.getByText('Popis v uloženém reportu.');
+  await savedPage.locator('#report summary').filter({hasText:'PageSpeed'}).click();
+  assert(await sourceDetail.isVisible());
+  assert.equal(await findingDetail.isVisible(),false);
+  const title=await savedPage.title();
+  await print.click();
+  assert(await findingDetail.isVisible(),'printing expands closed findings');
+  assert.match(await savedPage.title(),/^WEBAO-Audit-example\.cz-/);
+  await savedPage.emulateMedia({media:'print'});
+  assert.equal(await savedPage.getByText('Projekt pouze na obrazovce').isVisible(),false);
+  assert.equal(await print.isVisible(),false);
+  assert(await sourceDetail.isVisible(),'the archived PageSpeed timestamp stays visible in print');
+  assert(await findingDetail.isVisible(),'the archived finding stays visible in print');
+  await savedPage.pdf({path:'browser-results/saved-audit-report.pdf',format:'A4'});
+  // Simulate closing the native print dialog if the headless PDF export did not fire afterprint.
+  await savedPage.evaluate(()=>window.dispatchEvent(new Event('afterprint')));
+  await savedPage.emulateMedia({media:'screen'});
+  assert.equal(await savedPage.title(),title);
+  assert(await sourceDetail.isVisible(),'pre-opened details remain open');
+  assert.equal(await findingDetail.isVisible(),false,'previously closed findings are restored');
+  assert.deepEqual(errors,[]);
+  await savedPage.close();
+  console.log('PASS saved audit PDF: provenance, findings, print isolation and restoration');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

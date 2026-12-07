@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Moje weby | WEBAO Audit</title><meta name="robots" content="noindex"><style>
-*{box-sizing:border-box}body{margin:0;background:#f5f7fa;color:#17251f;font:16px system-ui,sans-serif}header{background:white;border-bottom:1px solid #ddd;padding:18px 5%}a{color:#176b43}main{max-width:1000px;margin:auto;padding:24px 16px}h1{font-size:30px}section{background:white;border:1px solid #dce4df;border-radius:16px;padding:20px;margin:16px 0}button,input{font:inherit;padding:12px;border:1px solid #b8c9bf;border-radius:9px}button{background:#176b43;color:white;cursor:pointer}button:disabled{opacity:.5;cursor:default}form{display:flex;gap:8px;flex-wrap:wrap}input{flex:1;min-width:180px}.muted{color:#58665f}.project{padding:14px 0;border-bottom:1px solid #e4e9e6;overflow-wrap:anywhere}.project button{margin:8px 8px 0 0}.audit-history-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:8px 0}.saved-report{border-top:1px solid #dce4df;margin-top:16px;overflow-wrap:anywhere}.saved-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.saved-summary div{background:#eef3ef;border-radius:8px;padding:10px}.saved-summary dt{color:#58665f}.saved-summary dd,.saved-areas dd{margin:0;font-weight:600}.saved-areas div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;border-bottom:1px solid #e4e9e6;padding:6px 0}.saved-finding{border-bottom:1px solid #e4e9e6;padding:8px 0}.saved-finding summary{cursor:pointer}.saved-finding p{white-space:pre-wrap;margin:8px 0}svg{width:100%;height:auto}#status{padding:12px;background:#eef3ef;border-radius:8px}button.secondary{background:white;color:#176b43}
+*{box-sizing:border-box}body{margin:0;background:#f5f7fa;color:#17251f;font:16px system-ui,sans-serif}header{background:white;border-bottom:1px solid #ddd;padding:18px 5%}a{color:#176b43}main{max-width:1000px;margin:auto;padding:24px 16px}h1{font-size:30px}section{background:white;border:1px solid #dce4df;border-radius:16px;padding:20px;margin:16px 0}button,input,select{font:inherit;padding:12px;border:1px solid #b8c9bf;border-radius:9px}button{background:#176b43;color:white;cursor:pointer}button:disabled{opacity:.5;cursor:default}form{display:flex;gap:8px;flex-wrap:wrap}input{flex:1;min-width:180px}.muted{color:#58665f}.project{padding:14px 0;border-bottom:1px solid #e4e9e6;overflow-wrap:anywhere}.project button{margin:8px 8px 0 0}.audit-compare{align-items:end;margin:12px 0}.audit-compare label{display:grid;gap:4px;max-width:100%}.audit-compare select{background:#fff;color:#17251f;max-width:100%;min-width:0}.audit-history-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:8px 0}.saved-report{border-top:1px solid #dce4df;margin-top:16px;overflow-wrap:anywhere}.saved-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.saved-summary div{background:#eef3ef;border-radius:8px;padding:10px}.saved-summary dt{color:#58665f}.saved-summary dd,.saved-areas dd{margin:0;font-weight:600}.saved-areas div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;border-bottom:1px solid #e4e9e6;padding:6px 0}.saved-finding{border-bottom:1px solid #e4e9e6;padding:8px 0}.saved-finding summary{cursor:pointer}.saved-finding p{white-space:pre-wrap;margin:8px 0}svg{width:100%;height:auto}#status{padding:12px;background:#eef3ef;border-radius:8px}button.secondary{background:white;color:#176b43}
 </style></head><body><header><strong>WEBAO Audit</strong> · <a href="../">Veřejný audit</a></header><main><h1>Moje weby</h1><p class="muted">Spravujte projekty a sledujte vývoj jejich výsledků.</p><p id="status" role="status">Načítám přihlášení…</p><div id="signin"></div><button id="logout" hidden>Odhlásit se</button><section><h2>Nový projekt</h2><form id="add"><input name="url" type="url" placeholder="https://vas-web.cz" required disabled><input name="name" placeholder="Název projektu" maxlength="200" disabled><button disabled>Přidat web</button></form></section><section><h2>Vaše projekty</h2><div id="projects" class="muted">Po přihlášení se zobrazí vaše weby.</div></section><section id="history" hidden><h2>Historie auditů</h2><div id="chart"></div><div id="audits"></div><article id="report" class="saved-report" aria-label="Uložený report" hidden></article></section></main><script type="module">
 const API='https://webao-audit-api.michalsurmanek.workers.dev';
 let token='',active=null,reportWindow=null,historyRequest=0,reportRequest=0;
@@ -32,6 +32,9 @@ const percent=new Intl.NumberFormat('cs-CZ',{maximumFractionDigits:1});
 function auditScore(value){
  return Number.isFinite(value)&&value>=0&&value<=100?percent.format(value)+' / 100':'Nezměřeno';
 }
+function auditCoverage(value){
+ return Number.isFinite(value)&&value>=0&&value<=100?percent.format(value)+' % z váhy auditu':'Neuvedeno';
+}
 function auditDate(seconds){
  const date=new Date(seconds*1000);
  return Number.isFinite(seconds)&&Number.isFinite(date.getTime())?date.toLocaleString('cs-CZ'):'Datum neuvedeno';
@@ -45,14 +48,12 @@ function renderSavedReport(audit){
  const saved=audit.report??{};
  const heading=el('h3',saved.host?'Uložený audit · '+saved.host:'Uložený audit');
  heading.tabIndex=-1;
- const coverage=Number.isFinite(saved.coverage)&&saved.coverage>=0&&saved.coverage<=100
-  ?percent.format(saved.coverage)+' % z váhy auditu':'Neuvedeno';
  const summary=el('dl','');
  summary.className='saved-summary';
  for(const [label,value] of [
   ['Uloženo',auditDate(audit.created_at)],
   ['Skóre měřených kontrol',auditScore(saved.score??audit.score)],
-  ['Vážené pokrytí',coverage]
+  ['Vážené pokrytí',auditCoverage(saved.coverage)]
  ]){
   const metric=el('div','');
   metric.append(el('dt',label),el('dd',value));
@@ -119,6 +120,80 @@ async function openSavedReport(projectId,auditId){
   if(active===projectId&&request===reportRequest)loading.textContent=error.message;
  }
 }
+function compareSavedAudits(before,after){
+ const first=before.report??{},second=after.report??{};
+ if(!first.ruleVersion||!second.ruleVersion)return {reason:'U jednoho z auditů není doložena metodika měření.'};
+ if(first.ruleVersion!==second.ruleVersion)return {reason:'Audity používají různé verze metodiky.'};
+ if(!first.comparisonKey||!second.comparisonKey)return {reason:'U jednoho z auditů chybí údaje potřebné k porovnání rozsahu měření.'};
+ if(first.comparisonKey!==second.comparisonKey)return {reason:'Audity mají jiný rozsah změřených kontrol nebo vzorek stránek.'};
+ const beforeScore=first.score??before.score,afterScore=second.score??after.score;
+ if([beforeScore,afterScore].some(value=>!Number.isFinite(value)||value<0||value>100))return {reason:'U jednoho z auditů chybí skóre měřených kontrol.'};
+ return {delta:afterScore-beforeScore};
+}
+async function openAuditComparison(projectId,beforeId,afterId){
+ const request=++reportRequest;
+ const output=$('report');
+ const loading=el('p','Načítám porovnání auditů…');
+ loading.setAttribute('role','status');
+ output.replaceChildren(loading);
+ output.hidden=false;
+ try{
+  const path='/api/projects/'+projectId+'/audits/';
+  const [{audit:before},{audit:after}]=await Promise.all([api(path+beforeId),api(path+afterId)]);
+  if(active!==projectId||request!==reportRequest)return;
+  const heading=el('h3','Porovnání auditů');
+  heading.tabIndex=-1;
+  const result=compareSavedAudits(before,after);
+  const explanation=result.reason
+   ?result.reason+' Změnu skóre proto nepočítáme.'
+   :'Změna skóre měřených kontrol: '+(result.delta>0?'+':'')+percent.format(result.delta)+' bodů při stejném rozsahu a metodice.';
+  const summary=el('dl','');
+  summary.className='saved-summary';
+  for(const [label,audit] of [['Výchozí audit',before],['Porovnávaný audit',after]]){
+   const run=el('div','');
+   run.append(el('dt',label+' · '+auditDate(audit.created_at)));
+   run.append(el('dd','Skóre měřených kontrol: '+auditScore(audit.report?.score??audit.score)));
+   run.append(el('dd','Vážené pokrytí: '+auditCoverage(audit.report?.coverage)));
+   summary.append(run);
+  }
+  output.replaceChildren(heading,el('p',explanation),summary);
+  heading.focus();
+ }catch(error){
+  if(active===projectId&&request===reportRequest)loading.textContent=error.message;
+ }
+}
+function auditComparisonForm(projectId,audits){
+ const form=el('form','');
+ form.className='audit-compare';
+ const selectors=['Výchozí audit','Porovnávaný audit'].map((name,index)=>{
+  const label=el('label',name);
+  const select=el('select','');
+  for(const audit of audits){
+   const option=el('option',auditDate(audit.created_at));
+   option.value=audit.id;
+   select.append(option);
+  }
+  select.value=audits[index===0?1:0].id;
+  label.append(select);
+  form.append(label);
+  return select;
+ });
+ const submit=el('button','Porovnat audity');
+ const note=el('span','');
+ note.setAttribute('role','status');
+ form.append(submit,note);
+ form.onsubmit=event=>{
+  event.preventDefault();
+  const [before,after]=selectors.map(select=>select.value);
+  if(before===after){
+   note.textContent='Vyberte dva různé audity.';
+   return;
+  }
+  note.textContent='';
+  openAuditComparison(projectId,before,after);
+ };
+ return form;
+}
 function plotScores(audits){
  const points=audits.filter(a=>Number.isFinite(a.score)).reverse();
  if(!points.length)return;
@@ -150,6 +225,7 @@ async function history(id){
   if(active!==id||request!==historyRequest)return;
   $('audits').replaceChildren();
   plotScores(audits);
+  if(audits.length>1)$('audits').append(auditComparisonForm(id,audits));
   if(!audits.length)$('audits').append(el('p','Zatím žádné uložené audity.'));
   for(const audit of audits){
    const row=el('div',auditDate(audit.created_at)+' · '+auditScore(audit.score));

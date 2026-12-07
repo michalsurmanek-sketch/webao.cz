@@ -1,5 +1,12 @@
 # Vývoj Webmetru
 
+## Produkční nastavení auditu a účtů
+
+- Worker `webao-audit-api` používá kód `audit-backend/worker.js` a vazbu `DB` na databázi auditu se schématem `audit-backend/schema.sql`. Před nasazením ověřte stávající vazby a tajné proměnné Workeru.
+- V Google Cloud zapněte PageSpeed Insights API. Klíč omezte na toto API a vložte ho do Cloudflare jako tajnou proměnnou `PAGESPEED_API_KEY`. Pro měření připojte Worker Rate Limiting binding `PAGESPEED_LIMIT` s limitem 12 požadavků za 60 sekund na IP. V Google Cloud sledujte spotřebu kvóty projektu.
+- Pro přihlášení nastavte `GOOGLE_CLIENT_ID` na ID webového klienta Google Identity Services s povoleným JavaScriptovým původem `https://webao.cz`. Ověřte `/health` a `/auth/config` před zpřístupněním odkazů na účty.
+- Po nasazení spusťte čerstvý audit a v přehledu zdrojů ověřte oba laboratorní výsledky z tohoto běhu. V `/audit/dashboard/` vytvořte projekt, otevřete z něj audit a uložte výsledek. Zkontrolujte historii po novém přihlášení a použijte druhý účet k ověření, že cizí audit není dostupný. Ověřte PDF a CSV z živého reportu.
+
 ## Podmínky pro hotové první vydání
 
 Hotové vydání se posuzuje podle ověřitelných scénářů, nikoli podle počtu commitů nebo odhadovaného procenta.

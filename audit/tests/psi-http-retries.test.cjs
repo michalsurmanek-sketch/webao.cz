@@ -35,6 +35,27 @@ async function check(status,expectedCalls,unreadable=false,nullPayload=false){
  }
 }
 (async()=>{
+ for(const [proxyStatus,expectedCalls] of [[200,1],[404,2],[501,2],[429,1]]){
+  const calls=[];
+  const context={URL,TypeError,location:{origin:'https://webao.cz'},readCachedPageSpeed:()=>null,
+   timedResponseControllers:new WeakMap(),
+   fetchTimed:async address=>{
+    const url=new URL(address);
+    calls.push(url);
+    const status=calls.length===1?proxyStatus:200;
+    return{status,ok:status===200};
+   },
+   readTimedResponse:async response=>response.ok?{lighthouseResult:{}}:{error:{message:'Limit'}},
+   assertPageSpeedResult:value=>value,withPageSpeedProvenance:value=>value,window:{}};
+  vm.createContext(context);vm.runInContext(source,context);
+  const promise=context.queryPageSpeed(new URL('https://webao.cz/'),'desktop',1);
+  if(proxyStatus===429)await assert.rejects(promise,/429/);
+  else assert.ok((await promise).lighthouseResult);
+  assert.equal(calls.length,expectedCalls);
+  assert.equal(calls[0].pathname,'/pagespeed');
+  assert.equal(calls[0].searchParams.get('strategy'),'desktop');
+  if(expectedCalls===2)assert.equal(calls[1].hostname,'www.googleapis.com');
+ }
  await check(400,1);
  await check(403,1);
  await check(404,1);

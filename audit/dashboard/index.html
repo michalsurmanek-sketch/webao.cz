@@ -94,6 +94,14 @@ function printSavedReport(title){
  window.addEventListener('afterprint',restore,{once:true});
  try{window.print()}catch(error){restore();throw error}
 }
+function appendFindingAdvice(entry,item){
+ if(typeof item.detail==='string'&&item.detail.trim())entry.append(el('p',item.detail));
+ if(typeof item.recommendation==='string'&&item.recommendation.trim()){
+  const recommendation=el('p','');
+  recommendation.append(el('strong','Doporučený postup'),document.createTextNode(' '+item.recommendation));
+  entry.append(recommendation);
+ }
+}
 function renderSavedReport(audit){
  const saved=audit.report??{};
  const heading=el('h3',saved.host?'Uložený audit · '+saved.host:'Uložený audit');
@@ -145,12 +153,7 @@ function renderSavedReport(audit){
   entry.append(el('summary',item.name));
   if(labels.length)entry.append(el('p',labels.join(' · ')));
   if(typeof item.url==='string'&&item.url)entry.append(el('p',item.url));
-  if(typeof item.detail==='string'&&item.detail)entry.append(el('p',item.detail));
-  if(typeof item.recommendation==='string'&&item.recommendation){
-   const recommendation=el('p','');
-   recommendation.append(el('strong','Doporučený postup'),document.createTextNode(' '+item.recommendation));
-   entry.append(recommendation);
-  }
+  appendFindingAdvice(entry,item);
   report.append(entry);
  }
  report.hidden=false;
@@ -258,8 +261,8 @@ function renderFindingComparison(output,before,after){
  }
  output.append(el('p','Nález, který v dalším reportu chybí, mohl zmizet i kvůli jinému rozsahu nebo nedostupnému měření.'));
  if(!changes.usesSavedPriorities)output.append(el('p','Výběr nálezů u této dvojice vychází z uloženého stavu, závažnosti a bodů.'));
- for(const [label,items] of [
-  ['Přibyly',changes.added],['Přetrvávají',changes.retained],['V dalším reportu chybí',changes.absent]
+ for(const [label,items,showAdvice] of [
+  ['Přibyly',changes.added,true],['Přetrvávají',changes.retained,true],['V dalším reportu chybí',changes.absent,false]
  ]){
   const group=el('details','');
   group.className='saved-finding';
@@ -269,8 +272,9 @@ function renderFindingComparison(output,before,after){
    for(const item of items){
     const row=el('li','');
     row.append(el('strong',item.name));
-    const context=[item.area,item.url].filter(value=>typeof value==='string'&&value).join(' · ');
+    const context=[item.area,showAdvice?item.severity:null,item.url].filter(value=>typeof value==='string'&&value).join(' · ');
     if(context)row.append(el('p',context));
+    if(showAdvice)appendFindingAdvice(row,item);
     list.append(row);
    }
    group.append(list);

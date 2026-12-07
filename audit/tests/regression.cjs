@@ -881,6 +881,10 @@ assert.equal(live.webaoMeasurement.source,'network');assert.equal(live.webaoMeas
 for(const bad of [undefined,'not a date',Date.now()+86400000])assert.equal(c.withPageSpeedProvenance({lighthouseResult:{fetchTime:bad}},'cache',bad).webaoMeasurement.measuredAt,null);
 const sources=c.measurementSourceStatuses({pageSpeedResults:[{status:'fulfilled',value:cached},{status:'fulfilled',value:live}]});
 const source=sources.find(x=>x.name==='PageSpeed — mobil a desktop');assert.match(source.detail,/Mobil: uložený výsledek/);assert.match(source.detail,/Nejde o nové měření/);assert(source.detail.includes(measured));assert.match(source.detail,/Desktop: odpověď PageSpeed v tomto běhu/);
+const fallbackSources=c.measurementSourceStatuses({pageSpeedResults:[{status:'fulfilled',value:cached,refreshError:Error('HTTP 429')},{status:'fulfilled',value:cached,refreshError:Error('HTTP 429')}]});
+const fallbackSource=fallbackSources.find(x=>x.name==='PageSpeed — mobil a desktop');
+assert.equal(fallbackSource.status,'Použity uložené výsledky');
+assert.match(fallbackSource.detail,/Nové měření se nepodařilo získat\. HTTP 429/);
 assert(c.buildSourceAvailabilityHtml({sourceStatuses:sources}).includes(source.detail),'screen and print source table preserve provenance');
 let csvBlob;
 c.window.currentAuditData={host:'example.cz',score:null,coverage:0,findings:[],pages:[],checkedAt:'now',crawlMeta:{sourceStatuses:sources}};

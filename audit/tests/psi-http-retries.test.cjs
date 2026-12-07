@@ -84,6 +84,35 @@ async function check(status,expectedCalls,unreadable=false,nullPayload=false){
  const transient=await strategyContext.queryPageSpeedStrategies(new URL('https://example.cz/'),true);
  assert.equal(networkCalls,2,'Non-quota errors must not suppress the other device');
  assert.equal(transient.length,2);
+ const requests=[];
+ const cached={webaoMeasurement:{source:'cache'}};
+ const refreshContext={URL,window:{},trackPageSpeed:promise=>promise,readCachedPageSpeed:()=>cached,
+  assertPageSpeedResult:value=>value,withPageSpeedProvenance:value=>({...value,webaoMeasurement:{source:'network'}}),
+  readTimedResponse:async response=>response.payload,
+  fetchTimed:async (address,options)=>{
+   requests.push([new URL(address).searchParams.get('strategy'),options.cache]);
+   return {ok:true,status:200,payload:{lighthouseResult:{}}};
+  }};
+ vm.createContext(refreshContext);vm.runInContext(quotaSource+source+strategySource,refreshContext);
+ const url=new URL('https://example.cz/');
+ assert.equal((await refreshContext.queryPageSpeedStrategies(url,true))[0].value,cached);
+ assert.equal(requests.length,0);
+ const refreshed=await refreshContext.queryPageSpeedStrategies(url,true,undefined,true);
+ assert.deepEqual(requests,[['mobile','no-store'],['desktop','no-store']]);
+ assert(refreshed.every(result=>result.value.webaoMeasurement.source==='network'));
+ requests.length=0;
+ refreshContext.fetchTimed=async address=>{
+  requests.push(new URL(address).searchParams.get('strategy'));
+  return {ok:false,status:429,payload:{error:{message:'Too Many Requests'}}};
+ };
+ const fallback=await refreshContext.queryPageSpeedStrategies(url,true,undefined,true);
+ assert.deepEqual(requests,['mobile'],'a cached fallback must preserve the rate-limit signal');
+ assert(fallback.every(result=>result.value===cached&&result.refreshError.message.includes('HTTP 429')));
+ requests.length=0;
+ refreshContext.readCachedPageSpeed=()=>{throw Error('robots exclusion must not consult the cache')};
+ const blocked=await refreshContext.queryPageSpeedStrategies(url,false,undefined,true);
+ assert(blocked.every(result=>result.status==='rejected'));
+ assert.equal(requests.length,0);
  // A successful response stays successful even when the optional cache adapter throws.
  for(const storageFailure of ['quota','disabled','missing']){
   let requests=0,writes=0;

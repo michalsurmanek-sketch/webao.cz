@@ -47,11 +47,17 @@ const {chromium}=require('playwright');
   const savedAudit={id:'audit-one',created_at:1796630000,score:85,report:{
    host:'example.cz',score:85,coverage:50,ruleVersion:'fixture',comparisonKey:'new-scope',priorityFindingIndexes:[0],
    sources:[{name:'PageSpeed',status:'Uložený výsledek',detail:'Čas měření: 2026-12-07T10:00:00Z.'}],
-    findings:[{name:'Kontrola HTML',detail:'Popis v uloženém reportu.',recommendation:'Ověřte titulek.'}]
+   areas:[{name:'SEO',score:85},{name:'Obsah',score:77},{name:'Bezpečnost',score:null}],
+   findings:[{name:'Kontrola HTML',detail:'Popis v uloženém reportu.',recommendation:'Ověřte titulek.'}]
   }};
   const olderAudit={id:'audit-older',created_at:1796620000,score:80,report:{
    host:'example.cz',score:80,coverage:40,ruleVersion:'fixture',comparisonKey:'older-scope',priorityFindingIndexes:[0],
+   areas:[{name:'SEO',score:80}],
    findings:[{name:'Kontrola odkazů',detail:'Nález ve výchozím reportu.'}]
+  }};
+  const comparableAudit={...olderAudit,id:'audit-comparable',created_at:1796610000,report:{
+   ...olderAudit.report,comparisonKey:'new-scope',coverage:50,
+   areas:[{name:'SEO',score:80},{name:'Obsah',score:80},{name:'Bezpečnost',score:null}]
   }};
   await savedPage.addInitScript(()=>{ window.print=()=>{}; });
   await savedPage.route('**/*',route=>{
@@ -67,9 +73,10 @@ const {chromium}=require('playwright');
      '/auth/config':{googleClientId:'fixture.apps.googleusercontent.com'},
      '/api/me':{user:{email:'fixture@example.cz'}},
      '/api/projects':{projects:[{id:'one',name:'Projekt pouze na obrazovce',url:'https://example.cz/'}]},
-     '/api/projects/one/audits':{audits:[savedAudit,olderAudit]},
+     '/api/projects/one/audits':{audits:[savedAudit,olderAudit,comparableAudit]},
      '/api/projects/one/audits/audit-one':{audit:savedAudit},
-     '/api/projects/one/audits/audit-older':{audit:olderAudit}
+     '/api/projects/one/audits/audit-older':{audit:olderAudit},
+     '/api/projects/one/audits/audit-comparable':{audit:comparableAudit}
     };
     const headers={'access-control-allow-origin':'*','access-control-allow-headers':'authorization,content-type'};
     if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers});
@@ -106,6 +113,12 @@ const {chromium}=require('playwright');
   await savedPage.getByRole('button',{name:'Porovnat audity'}).click();
   await savedPage.getByRole('heading',{name:'Změny prioritních nálezů'}).waitFor();
   assert(await savedPage.getByText('Audity mají jiný rozsah změřených kontrol nebo vzorek stránek.',{exact:false}).isVisible());
+  const areaTable=savedPage.getByRole('table',{name:'Porovnání podle oblastí'});
+  const areaRow=name=>areaTable.getByRole('row').filter({has:savedPage.getByRole('rowheader',{name,exact:true})});
+  const areaValues=name=>areaRow(name).getByRole('cell').allTextContents();
+  assert.equal(await areaTable.getByRole('columnheader',{name:'Změna (body)'}).count(),0);
+  assert.deepEqual(await areaValues('SEO'),['80 / 100','85 / 100']);
+  assert.deepEqual(await areaValues('Obsah'),['Nezměřeno','77 / 100']);
   await savedPage.getByText('Přibyly (1)',{exact:true}).click();
   assert(await savedPage.getByText('Kontrola HTML',{exact:true}).isVisible());
   const missingFinding=savedPage.getByText('Kontrola odkazů',{exact:true});
@@ -115,6 +128,7 @@ const {chromium}=require('playwright');
   await savedPage.emulateMedia({media:'print'});
   assert.equal(await print.isVisible(),false);
   assert.equal(await savedPage.getByText('Projekt pouze na obrazovce').isVisible(),false);
+  assert(await areaRow('SEO').isVisible(),'area comparison is present in PDF');
   for(const label of ['Výchozí audit','Porovnávaný audit','Audity mají jiný rozsah','Vážené pokrytí','Kontrola HTML','Kontrola odkazů','example.cz','nedostupnému měření']){
    assert(await savedPage.locator('#report').getByText(label,{exact:false}).first().isVisible(),label+' remains visible in comparison PDF');
   }
@@ -124,10 +138,18 @@ const {chromium}=require('playwright');
   assert.equal(await savedPage.title(),title);
   assert(await savedPage.getByText('Kontrola HTML',{exact:true}).isVisible());
   assert.equal(await missingFinding.isVisible(),false);
+  await savedPage.locator('.audit-compare select').first().selectOption(comparableAudit.id);
+  await savedPage.getByRole('button',{name:'Porovnat audity'}).click();
+  await areaTable.getByRole('columnheader',{name:'Změna (body)'}).waitFor();
+  assert.deepEqual(await areaValues('SEO'),['80 / 100','85 / 100','+5']);
+  assert.deepEqual(await areaValues('Obsah'),['80 / 100','77 / 100','-3']);
+  assert.deepEqual(await areaValues('Bezpečnost'),['Nezměřeno','Nezměřeno','—']);
+  assert(await areaTable.evaluate(table=>table.getBoundingClientRect().right<=document.documentElement.clientWidth),'area comparison fits the mobile viewport');
   assert.deepEqual(errors,[]);
   await savedPage.close();
   console.log('PASS saved audit PDF: provenance, findings, print isolation and restoration');
   console.log('PASS saved audit comparison: finding changes remain visible across different measurement scopes');
   console.log('PASS saved audit comparison PDF: scope, both audits, findings and restoration');
+  console.log('PASS saved audit area comparison: matching scopes, missing scores and mobile layout');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

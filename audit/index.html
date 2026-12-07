@@ -693,6 +693,8 @@ function assertPageSpeedResult(payload,expectedUrl,expectedStrategy){
   const valid=audits&&typeof audits==='object'&&!Array.isArray(audits)&&Object.values(audits).every(audit=>{
    if(!audit||typeof audit!=='object'||Array.isArray(audit))return false;
    const items=audit.details?.items;
+   // Lighthouse insights can use a keyed checklist instead of rows.
+   if(audit.details?.type==='checklist')return !!items&&typeof items==='object'&&!Array.isArray(items);
    return items===undefined||Array.isArray(items)&&items.every(item=>item&&typeof item==='object'&&!Array.isArray(item));
   });
   if(!valid){const failure=new Error('PageSpeed vrátil neplatné detaily Lighthouse kontrol; výsledek nebyl použit pro audit.');failure.retryable=false;throw failure;}

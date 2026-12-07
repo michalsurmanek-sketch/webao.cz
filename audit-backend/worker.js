@@ -5,7 +5,7 @@ async function verify(token,audience){
  const parts=token.split('.');if(parts.length!==3)throw Error('token');
  const [h,p,s]=parts,header=parse(h),claims=parse(p),now=Math.floor(Date.now()/1000);
  if(header.alg!=='RS256'||typeof header.kid!=='string'||!['https://accounts.google.com','accounts.google.com'].includes(claims.iss)||claims.aud!==audience||(claims.azp&&claims.azp!==audience)||!Number.isInteger(claims.exp)||claims.exp<=now||!Number.isInteger(claims.iat)||claims.iat>now+60||typeof claims.sub!=='string'||!claims.sub||claims.sub.length>255)throw Error('claims');
- const res=await fetch('https://www.googleapis.com/oauth2/v3/certs',{redirect:'error'});if(!res.ok)throw Error('keys');
+ const res=await fetch('https://www.googleapis.com/oauth2/v3/certs',{redirect:'manual'});if(!res.ok)throw Error('keys');
  const {keys}=await res.json();const jwk=keys.find(k=>k.kid===header.kid&&k.kty==='RSA'&&k.alg==='RS256');if(!jwk)throw Error('key');
  const key=await crypto.subtle.importKey('jwk',jwk,{name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['verify']);
  if(!await crypto.subtle.verify('RSASSA-PKCS1-v1_5',key,decode(s),new TextEncoder().encode(h+'.'+p)))throw Error('signature');
@@ -32,25 +32,33 @@ async function measurePageSpeed(request,url,env){
  }catch{return json({error:'Neplatná veřejná adresa nebo typ měření.'},400)}
  const ip=request.headers.get('CF-Connecting-IP');
  if(!ip)return json({error:'PageSpeed service unavailable'},503);
+ let allowed;
+ try{({success:allowed}=await env.PAGESPEED_LIMIT.limit({key:ip}))}
+ catch{return json({error:'Omezení požadavků na měření je dočasně nedostupné.',code:'pagespeed_limit_unavailable'},503)}
+ if(!allowed)return json({error:'Byl dosažen limit požadavků na měření.'},429);
+ const endpoint=new URL('https://pagespeedonline.googleapis.com/pagespeedonline/v5/runPagespeed');
+ endpoint.searchParams.set('url',target.href);
+ endpoint.searchParams.set('strategy',strategy);
+ endpoint.searchParams.set('locale','cs');
+ for(const category of ['performance','accessibility','best-practices','seo'])endpoint.searchParams.append('category',category);
+ const controller=new AbortController();
+ const timeout=setTimeout(()=>controller.abort(),42000);
+ let result;
  try{
-  const {success}=await env.PAGESPEED_LIMIT.limit({key:ip});
-  if(!success)return json({error:'Byl dosažen limit požadavků na měření.'},429);
-  const endpoint=new URL('https://www.googleapis.com/pagespeedonline/v5/runPagespeed');
-  endpoint.searchParams.set('url',target.href);
-  endpoint.searchParams.set('strategy',strategy);
-  endpoint.searchParams.set('locale','cs');
-  for(const category of ['performance','accessibility','best-practices','seo'])endpoint.searchParams.append('category',category);
-  const result=await fetch(endpoint.href,{
+  result=await fetch(endpoint.href,{
    headers:{Accept:'application/json','x-goog-api-key':env.PAGESPEED_API_KEY},
-   redirect:'error',
-   signal:AbortSignal.timeout(42000)
+   redirect:'manual',
+   signal:controller.signal
   });
-  if(result.ok)return new Response(result.body,{headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
-  await result.body?.cancel();
-  if(result.status===429)return json({error:'Google PageSpeed Insights omezil počet požadavků nebo vyčerpal kvótu.'},429);
-  if(result.status===401||result.status===403)return json({error:'Google odmítl konfiguraci měření PageSpeed.'},503);
-  return json({error:'Google PageSpeed Insights nevrátil měření.'},result.status===400?400:502);
- }catch{return json({error:'Služba PageSpeed teď není dostupná.'},502)}
+ }catch(error){
+  if(controller.signal.aborted||error?.name==='TimeoutError'||error?.name==='AbortError')return json({error:'Google PageSpeed Insights neodpověděl včas.',code:'pagespeed_timeout'},504);
+  return json({error:'Připojení ke Google PageSpeed Insights selhalo.',code:'pagespeed_connection_failed'},502);
+ }finally{clearTimeout(timeout)}
+ if(result.ok)return new Response(result.body,{headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
+ await result.body?.cancel().catch(()=>{});
+ if(result.status===429)return json({error:'Google PageSpeed Insights omezil počet požadavků nebo vyčerpal kvótu.'},429);
+ if(result.status===401||result.status===403)return json({error:'Google odmítl konfiguraci měření PageSpeed.'},503);
+ return json({error:'Google PageSpeed Insights nevrátil měření.'},result.status===400?400:502);
 }
 async function handle(request,env){
  const url=new URL(request.url);

@@ -25,4 +25,7 @@ for(const audits of [null,[],[{}],{viewport:null},{viewport:[]},{viewport:{detai
  assert.throws(()=>context.assertPageSpeedResult({lighthouseResult:{...base,audits}},url,'mobile'),error=>/neplatné detaily/.test(error.message)&&error.retryable===false,'malformed details must become an unavailable measurement');
 }
 assert.doesNotThrow(()=>context.assertPageSpeedResult({lighthouseResult:{...base,categories:{performance:{score:0.8,auditRefs:[{id:'viewport',weight:1}]}},audits:{viewport:{score:1},'third-party-cookies':{score:null,details:{items:[{url:'https://example.cz/'}]}}}}},url,'mobile'));
+const checklist={type:'checklist',items:{serverResponseIsFast:{value:true},noRedirects:{value:true},usesCompression:{value:true}}};
+assert.doesNotThrow(()=>context.assertPageSpeedResult({lighthouseResult:{...base,audits:{'document-latency-insight':{details:checklist}}}},url,'mobile'));
+assert.throws(()=>context.assertPageSpeedResult({lighthouseResult:{...base,audits:{'document-latency-insight':{details:{...checklist,items:null}}}}},url,'mobile'),/neplatné detaily/);
 console.log('PASS: live Lighthouse categories, device and origin validation');

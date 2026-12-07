@@ -61,6 +61,17 @@ function renderSavedReport(audit){
  const report=$('report');
  report.replaceChildren(heading,summary);
  if(typeof saved.ruleVersion==='string'&&saved.ruleVersion)report.append(el('p','Metodika '+saved.ruleVersion));
+ const sources=Array.isArray(saved.sources)?saved.sources.filter(source=>typeof source?.name==='string'):[];
+ if(sources.length){
+  report.append(el('h4','Zdroje měření'));
+  for(const source of sources){
+   const entry=el('details','');
+   entry.className='saved-finding';
+   entry.append(el('summary',source.status?source.name+' · '+source.status:source.name));
+   if(typeof source.detail==='string'&&source.detail)entry.append(el('p',source.detail));
+   report.append(entry);
+  }
+ }
  const areas=Array.isArray(saved.areas)?saved.areas.filter(area=>typeof area?.name==='string'):[];
  if(areas.length){
   const list=el('dl','');
@@ -84,6 +95,11 @@ function renderSavedReport(audit){
   if(labels.length)entry.append(el('p',labels.join(' · ')));
   if(typeof item.url==='string'&&item.url)entry.append(el('p',item.url));
   if(typeof item.detail==='string'&&item.detail)entry.append(el('p',item.detail));
+  if(typeof item.recommendation==='string'&&item.recommendation){
+   const recommendation=el('p','');
+   recommendation.append(el('strong','Doporučený postup'),document.createTextNode(' '+item.recommendation));
+   entry.append(recommendation);
+  }
   report.append(entry);
  }
  report.hidden=false;

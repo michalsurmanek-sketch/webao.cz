@@ -902,3 +902,27 @@ console.log('PASS: PageSpeed cache rejects future, expired and malformed timesta
 })();
 
 (()=>{const fs=require('fs'),vm=require('vm'),assert=require('assert/strict');const html=fs.readFileSync(require('path').join(__dirname,'../index.html'),'utf8');const declaration=html.match(/const points=Math.round\(audit.score\*100\),passed=[^;]+;/)[0];for(const [score,expected] of [[0.895,false],[0.899,false],[0.9,true],[1,true],[0,false]]){const c={audit:{score}};vm.createContext(c);vm.runInContext(declaration+'this.result=passed;',c);assert.equal(c.result,expected,'raw threshold '+score);}console.log('PASS: metadata Lighthouse status uses raw score before display rounding');})();
+
+(()=>{
+ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+ const html=fs.readFileSync(require('node:path').join(__dirname,'../index.html'),'utf8');
+ const source=html.slice(html.indexOf('function buildProjectAuditReport('),html.indexOf('function attachProjectSave('));
+ const context=vm.createContext({TextEncoder,advice:()=> 'Ověřte údaje v HTML.'});
+ vm.runInContext(source,context);
+ const sourceStatus={name:'PageSpeed',status:'Odpovědi získány',detail:'Mobil: uložený výsledek.'};
+ const finding={name:'Titulek',ok:false,points:0,detail:'Nález',evidence:'Interní podklad'};
+ const fixture={host:'webao.cz',findings:[finding],crawlMeta:{sourceStatuses:[sourceStatus]}};
+ const report=context.buildProjectAuditReport(fixture);
+ assert.equal(report.findings[0].recommendation,'Ověřte údaje v HTML.');
+ assert.equal(report.findings[0].evidence,undefined);
+ assert.equal(report.sources[0].detail,sourceStatus.detail);
+ assert.equal(finding.recommendation,undefined);
+ const expand=(detail,sourceDetail)=>({...fixture,findings:[{...finding,detail,action:'a'.repeat(1000)}],crawlMeta:{sourceStatuses:[{...sourceStatus,detail:sourceDetail}]}});
+ const compact=context.buildProjectAuditReport(expand('b'.repeat(489600),sourceStatus.detail));
+ assert.equal(compact.findings[0].detail.length,489600);
+ assert.equal(compact.findings[0].recommendation,undefined);
+ assert.equal(compact.sources[0].detail,sourceStatus.detail);
+ assert.equal(context.buildProjectAuditReport(expand('b'.repeat(489600),'c'.repeat(1000))).sources,undefined);
+ assert.equal(context.buildProjectAuditReport(expand('ě'.repeat(250000),sourceStatus.detail)),null);
+ console.log('PASS: saved audits preserve provenance and recommendations within the API byte limit');
+})();

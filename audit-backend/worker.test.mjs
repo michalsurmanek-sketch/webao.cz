@@ -24,12 +24,12 @@ test('PageSpeed forwards both device types without returning the key',async t=>{
  let status=200;
  const google=t.mock.method(globalThis,'fetch',async(address,options)=>{
   const url=new URL(address);
-  assert.equal(url.origin,'https://www.googleapis.com');
+  assert.equal(url.origin,'https://pagespeedonline.googleapis.com');
   assert.equal(url.searchParams.get('url'),'https://webao.cz/');
   assert.equal(url.searchParams.has('key'),false);
   assert.equal(options.headers['x-goog-api-key'],'test-key');
-  assert.equal(options.redirect,'error');
-  return new Response(status===200?JSON.stringify({strategy:url.searchParams.get('strategy')}):'test-key',{status});
+  assert.equal(options.redirect,'manual');
+  return new Response(status===200?JSON.stringify({strategy:url.searchParams.get('strategy')}):'test-key',{status,headers:status===302?{Location:'https://example.test/'}:{}});
  });
  for(const strategy of ['mobile','desktop']){
   const result=await call('/pagespeed?url=https%3A%2F%2Fwebao.cz%2F&strategy='+strategy,env,{headers});
@@ -41,5 +41,9 @@ test('PageSpeed forwards both device types without returning the key',async t=>{
  const failed=await call('/pagespeed?url=https%3A%2F%2Fwebao.cz%2F&strategy=mobile',env,{headers});
  assert.equal(failed.status,503);
  assert.doesNotMatch(await failed.text(),/test-key/);
- assert.equal(google.mock.callCount(),3);
+ status=302;
+ const redirect=await call('/pagespeed?url=https%3A%2F%2Fwebao.cz%2F&strategy=mobile',env,{headers});
+ assert.equal(redirect.status,502);
+ assert.equal(redirect.headers.has('Location'),false);
+ assert.equal(google.mock.callCount(),4);
 });

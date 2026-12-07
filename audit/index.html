@@ -29,7 +29,7 @@
 <div class="audit-top">Nástroj WEBAO <a class="audit-link" href="/audit/dashboard/">Moje weby</a></div>
 <section class="audit-hero">
 <div><div class="audit-kicker">Webový audit, kterému rozumíte</div><h1>Váš web může<br><span>fungovat lépe.</span></h1><p class="audit-lead">Zadejte adresu a prověřte důležité veřejně dostupné základy webu. Dostanete konkrétní nálezy, jejich vysvětlení a doporučené další kroky — přehledně na jednom místě.</p>
-<form class="audit-form" id="audit-form"><label for="domain" class="sr-only" style="position:absolute;left:-9999px">Adresa webu</label><input id="domain" name="domain" type="text" inputmode="url" autocomplete="url" placeholder="vasedomena.cz" required><button type="submit">Zkontrolovat web <span aria-hidden="true">→</span></button></form><div class="competitor-field"><label for="competitors">Porovnat s konkurencí <span>(volitelné)</span></label><input id="competitors" name="competitors" type="text" inputmode="url" placeholder="konkurent.cz, dalsifirma.cz"><small>Zadejte nejvýše 3 domény oddělené čárkou. Porovnáváme jen veřejný obsah úvodních stránek.</small></div><div class="competitor-field"><label for="auditMode">Režim kontroly</label><select id="auditMode" style="width:100%;border:1px solid #a2e59435;background:#061f17;color:#fff;border-radius:10px;padding:12px;font:inherit"><option value="standard" selected>Standardní audit</option><option value="quick">Rychlý audit — nejvýše 3 stránky</option></select><small>Rychlý režim zachová mobilní i desktopové měření, ale vynechá dodatečná měření HTTP přesměrování. Výsledky proto nemusí být přímo srovnatelné.</small></div><details class="scope-settings"><summary>Rozsah auditu</summary><label for="pageLimit">Maximální počet stránek</label><select id="pageLimit"><option value="3">3 stránky</option><option value="6" selected>6 stránek</option><option value="10">10 stránek</option><option value="25">25 stránek</option></select><label for="excludedPaths">Vynechat cesty (oddělené čárkou)</label><input id="excludedPaths" type="text" placeholder="/blog, /tag"><small>Vynechání se vztahuje na URL ze sitemap i interní odkazy homepage. Homepage se kontroluje, pokud ji pravidla robots.txt neblokují.</small></details><details class="scope-settings"><summary>Údaje do reportu</summary><label for="reportCompany">Název firmy</label><input id="reportCompany" type="text" maxlength="100" placeholder="Vaše firma"><label for="reportEmail">Kontaktní e-mail do PDF</label><input id="reportEmail" type="email" maxlength="160" placeholder="info@firma.cz"><label for="reportPhone">Telefon do PDF</label><input id="reportPhone" type="tel" maxlength="40" placeholder="+420 123 456 789"><label for="reportLogo">Logo do PDF (PNG/JPG, max. 2 MB)</label><input id="reportLogo" type="file" accept="image/png,image/jpeg"><label for="reportNotes">Vlastní poznámka</label><textarea id="reportNotes" rows="3" maxlength="600" placeholder="Poznámka, kterou chcete přidat do reportu"></textarea></details><details class="scope-settings"><summary>Nezávislá kontrola bezpečnostních hlaviček (volitelné)</summary><label class="observatory-toggle" for="external-observatory"><input id="external-observatory" type="checkbox"> Spustit také externí kontrolu MDN HTTP Observatory</label><small>MDN zkontroluje veřejné HTTP hlavičky a vrátí souhrnné skóre. Sken může být veřejně dohledatelný přes MDN a nejde ho spustit častěji než jednou za minutu na doménu. Pokud políčko nezaškrtnete, audit tuto službu neosloví.</small></details><div class="audit-note">Veřejná URL domény a zadaných konkurentů se předají službám Jina Reader, Google Public DNS, Google PageSpeed Insights a RDAP registru. Bez přístupu do administrace.</div><div class="audit-trust"><span>Jasné priority</span><span>Konkrétní důkazy</span><span>Veřejné údaje</span></div></div>
+<form class="audit-form" id="audit-form"><label for="domain" class="sr-only" style="position:absolute;left:-9999px">Adresa webu</label><input id="domain" name="domain" type="text" inputmode="url" autocomplete="url" placeholder="vasedomena.cz" required><button type="submit">Zkontrolovat web <span aria-hidden="true">→</span></button></form><div class="competitor-field"><label for="competitors">Porovnat s konkurencí <span>(volitelné)</span></label><input id="competitors" name="competitors" type="text" inputmode="url" placeholder="konkurent.cz, dalsifirma.cz"><small>Zadejte nejvýše 3 domény oddělené čárkou. Porovnáváme jen veřejný obsah úvodních stránek.</small></div><div class="competitor-field"><label for="auditMode">Režim kontroly</label><select id="auditMode" style="width:100%;border:1px solid #a2e59435;background:#061f17;color:#fff;border-radius:10px;padding:12px;font:inherit"><option value="standard" selected>Standardní audit</option><option value="quick">Rychlý audit — nejvýše 3 stránky</option></select><small>Rychlý režim zachová mobilní i desktopové měření, ale vynechá dodatečná měření HTTP přesměrování. Výsledky proto nemusí být přímo srovnatelné.</small></div><div class="competitor-field"><label class="observatory-toggle" for="refresh-pagespeed"><input id="refresh-pagespeed" type="checkbox" aria-describedby="refresh-pagespeed-note"> Změřit rychlost znovu</label><small id="refresh-pagespeed-note">Vyžádá nové měření pro mobil i počítač. Pokud ho PageSpeed nevrátí, report označí případné dříve uložené výsledky.</small></div><details class="scope-settings"><summary>Rozsah auditu</summary><label for="pageLimit">Maximální počet stránek</label><select id="pageLimit"><option value="3">3 stránky</option><option value="6" selected>6 stránek</option><option value="10">10 stránek</option><option value="25">25 stránek</option></select><label for="excludedPaths">Vynechat cesty (oddělené čárkou)</label><input id="excludedPaths" type="text" placeholder="/blog, /tag"><small>Vynechání se vztahuje na URL ze sitemap i interní odkazy homepage. Homepage se kontroluje, pokud ji pravidla robots.txt neblokují.</small></details><details class="scope-settings"><summary>Údaje do reportu</summary><label for="reportCompany">Název firmy</label><input id="reportCompany" type="text" maxlength="100" placeholder="Vaše firma"><label for="reportEmail">Kontaktní e-mail do PDF</label><input id="reportEmail" type="email" maxlength="160" placeholder="info@firma.cz"><label for="reportPhone">Telefon do PDF</label><input id="reportPhone" type="tel" maxlength="40" placeholder="+420 123 456 789"><label for="reportLogo">Logo do PDF (PNG/JPG, max. 2 MB)</label><input id="reportLogo" type="file" accept="image/png,image/jpeg"><label for="reportNotes">Vlastní poznámka</label><textarea id="reportNotes" rows="3" maxlength="600" placeholder="Poznámka, kterou chcete přidat do reportu"></textarea></details><details class="scope-settings"><summary>Nezávislá kontrola bezpečnostních hlaviček (volitelné)</summary><label class="observatory-toggle" for="external-observatory"><input id="external-observatory" type="checkbox"> Spustit také externí kontrolu MDN HTTP Observatory</label><small>MDN zkontroluje veřejné HTTP hlavičky a vrátí souhrnné skóre. Sken může být veřejně dohledatelný přes MDN a nejde ho spustit častěji než jednou za minutu na doménu. Pokud políčko nezaškrtnete, audit tuto službu neosloví.</small></details><div class="audit-note">Veřejná URL domény a zadaných konkurentů se předají službám Jina Reader, Google Public DNS, Google PageSpeed Insights a RDAP registru. Bez přístupu do administrace.</div><div class="audit-trust"><span>Jasné priority</span><span>Konkrétní důkazy</span><span>Veřejné údaje</span></div></div>
 <aside class="audit-visual" aria-label="Ukázka přehledu auditu"><div class="visual-head"><span>WEBAO AUDIT</span><span>UKÁZKA REPORTU</span></div><div class="visual-score"><div class="score-ring"><strong>—</strong></div><div><strong>Čeká na měření</strong><small>Ukázkové rozhraní reportu</small></div></div><div class="visual-row"><span>HTTPS a přesměrování</span><span class="badge">Ukázka</span></div><div class="visual-row"><span>SEO základní prvky</span><span class="badge">Ukázka</span></div><div class="visual-row"><span>Bezpečnostní hlavičky</span><span style="color:#e9cb72">Ukázka</span></div><div class="visual-row"><span>E-mailová doména</span><span class="badge">Ukázka</span></div></aside>
 </section>
 <section class="result" id="result" aria-live="polite"></section>
@@ -440,8 +440,9 @@ function pageSpeedProvenanceDetail(results){
   const meta=result.value?.webaoMeasurement;
   const source=meta?.source==='cache'?'uložený výsledek (cache)':meta?.source==='network'?'odpověď PageSpeed v tomto běhu':'původ výsledku není doložen';
   const measured=meta?.measuredAt?'Čas měření: '+meta.measuredAt+'.':'Čas měření není doložen.';
-  const saved=meta?.source==='cache'&&meta.savedAt?' Uloženo: '+meta.savedAt+'. Nejde o nové měření.':'';
-  return device+': '+source+'. '+measured+saved;
+  const saved=meta?.source==='cache'?(meta.savedAt?' Uloženo: '+meta.savedAt+'.':'')+' Nejde o nové měření.':'';
+  const refresh=result.refreshError?' Nové měření se nepodařilo získat. '+pageSpeedErrorMessage(result.refreshError):'';
+  return device+': '+source+'. '+measured+saved+refresh;
  }).join(' ');
 }
 function measurementSourceStatuses({pages=[],robotsKnown=false,rootAllowed=true,robotsServerError='',robotsUnavailableStatus='',robotsUnknownError='',robotsSkipLabel='',dnsResults=[],rdapResult={},pageSpeedResults=[],httpVariantResults=[],observatoryResult={}}){
@@ -449,7 +450,8 @@ function measurementSourceStatuses({pages=[],robotsKnown=false,rootAllowed=true,
  const htmlInspected=pages.filter(page=>pageTextWasFetched(page)&&page.htmlMetadata).length,htmlFailed=pages.filter(page=>pageTextWasFetched(page)&&page.htmlMetadataError).length;
  const dnsAnswered=dnsResults.filter(dnsResultAvailable).length;
  const psiDone=pageSpeedResults.filter(result=>result.status==='fulfilled').length;
- const psiQuota=pageSpeedResults.some(result=>result.status==='rejected'&&isPageSpeedQuotaError(result.reason));
+ const psiFallback=pageSpeedResults.filter(result=>result.refreshError).length;
+ const psiQuota=pageSpeedResults.some(result=>result.refreshError?isPageSpeedQuotaError(result.refreshError):result.status==='rejected'&&isPageSpeedQuotaError(result.reason));
  const firstPsiError=pageSpeedResults.find(result=>result.status==='rejected');
  const httpDone=httpVariantResults.filter(result=>result.status==='fulfilled').length;
  const mdnSkipped=observatoryResult.status==='skipped',robotsSkipped=robotsSkipLabel||(robotsServerError?'Vynecháno — robots.txt dočasně nedostupný':robotsUnknownError?'Vynecháno — robots.txt nelze ověřit':'Vynecháno podle robots.txt');
@@ -459,7 +461,7 @@ function measurementSourceStatuses({pages=[],robotsKnown=false,rootAllowed=true,
   {name:'robots.txt',status:robotsKnown?'Odpověď získána':robotsServerError?'Chyba serveru HTTP '+robotsServerError:robotsUnavailableStatus?'Soubor nedostupný HTTP '+robotsUnavailableStatus:'Nelze ověřit',detail:robotsKnown?'Pravidla byla načtena; jejich vyhodnocení je uvedeno v nálezech.':robotsServerError?'Robots.txt při čtení vrátilo HTTP '+robotsServerError+'. Auditní požadavky na stránky a sitemapu byly vynechány podle zásady fail-closed.':robotsUnavailableStatus?'Server vrátil HTTP '+robotsUnavailableStatus+' pro robots.txt. Jde o nedostupný soubor; audit pokračuje bez pravidel, která nebyla vrácena.':robotsUnknownError?'Odpověď robots.txt nebylo možné spolehlivě získat ('+robotsUnknownError+'). Stránky a sitemapu audit nevyžádal, protože bez pravidel přístup nelze bezpečně ověřit.':'Pravidla přístupu nebylo možné potvrdit. Tento stav sám neprokazuje chybu robots.txt.'},
   {name:'Google Public DNS',status:dnsAnswered===dnsResults.length&&dnsResults.length?'Odpovědi získány':dnsAnswered?'Částečně dostupné':'Nelze ověřit',detail:'Jednoznačně odpovědělo '+dnsAnswered+' z '+dnsResults.length+' dotazů. Odpověď bez záznamu je také odpověď; správnost konfigurace hodnotí jednotlivé kontroly.'},
   {name:'RDAP registr domény',status:rdapResult.status==='fulfilled'?'Odpověď získána':'Nelze ověřit',detail:rdapResult.status==='fulfilled'?'Odpověď registru byla získána. Přítomnost a platnost údaje o expiraci hodnotí samostatný nález.':String(rdapResult.reason?.message||'Registr neposkytl dostupnou odpověď.')},
-  {name:'PageSpeed — mobil a desktop',status:!rootAllowed?robotsSkipped:psiDone===2?'Odpovědi získány':psiDone?'Částečně dostupné':psiQuota?'Limit služby':'Nelze ověřit',detail:'Získáno '+psiDone+' ze 2 laboratorních výsledků. '+pageSpeedProvenanceDetail(pageSpeedResults)+' '+(firstPsiError?pageSpeedErrorMessage(firstPsiError.reason):'Laboratorní výsledek neznamená, že jsou dostupné i terénní Core Web Vitals.')},
+  {name:'PageSpeed — mobil a desktop',status:!rootAllowed?robotsSkipped:psiDone===2?(psiFallback===2?'Použity uložené výsledky':psiFallback?'Částečně obnoveno':'Odpovědi získány'):psiDone?'Částečně dostupné':psiQuota?'Limit služby':'Nelze ověřit',detail:'Získáno '+psiDone+' ze 2 laboratorních výsledků. '+pageSpeedProvenanceDetail(pageSpeedResults)+' '+(firstPsiError?pageSpeedErrorMessage(firstPsiError.reason):'Laboratorní výsledek neznamená, že jsou dostupné i terénní Core Web Vitals.')},
   {name:'HTTP varianty přes PageSpeed',status:httpVariantResults.length&&httpVariantResults.every(result=>result.status==='skipped')?'Vynecháno — rychlý režim':!rootAllowed?robotsSkipped:httpDone===httpVariantResults.length&&httpVariantResults.length?'Odpovědi získány':httpDone?'Částečně dostupné':psiQuota?'Vynecháno — limit PageSpeed':'Nelze ověřit',detail:'Získáno '+httpDone+' z '+httpVariantResults.length+' výsledků HTTP variant. Bez výsledku nelze potvrdit přesměrování.'},
   {name:'MDN HTTP Observatory',status:mdnSkipped?'Neprovedeno':observatoryResult.status==='fulfilled'?'Odpověď získána':'Nelze ověřit',detail:mdnSkipped?'Volitelná kontrola nebyla zvolena. Požadavek nebyl odeslán.':observatoryResult.status==='fulfilled'?'Externí sken odpověděl; jeho souhrn je uveden mezi nálezy.':String(observatoryResult.reason?.message||'Externí sken neposkytl dostupnou odpověď.')}
  ];
@@ -1063,8 +1065,8 @@ function readCachedPageSpeed(pageUrl,strategy){
   return cache?withPageSpeedProvenance(assertPageSpeedResult(cache.payload,pageUrl,strategy),'cache',cache.savedAt):null;
  }catch{return null;}
 }
-async function queryPageSpeed(pageUrl,strategy,maxAttempts=2){
- const cached=readCachedPageSpeed(pageUrl,strategy);
+async function queryPageSpeed(pageUrl,strategy,maxAttempts=2,refresh=false){
+ const cached=refresh?null:readCachedPageSpeed(pageUrl,strategy);
  if(cached)return cached;
  const endpoint=new URL('https://www.googleapis.com/pagespeedonline/v5/runPagespeed');
  endpoint.searchParams.set('url',pageUrl.href);
@@ -1074,7 +1076,7 @@ async function queryPageSpeed(pageUrl,strategy,maxAttempts=2){
  let lastError;
  for(let attempt=1;attempt<=maxAttempts;attempt++){
   try{
-   const options={headers:{Accept:'application/json'}};
+   const options={headers:{Accept:'application/json'},...(refresh?{cache:'no-store'}:{})};
    let response;
    if(typeof location!=='undefined'&&location.origin==='https://webao.cz'){
     const workerUrl=new URL('https://webao-audit-api.michalsurmanek.workers.dev/pagespeed');
@@ -1112,19 +1114,24 @@ async function queryPageSpeed(pageUrl,strategy,maxAttempts=2){
  }
  throw new Error('PageSpeed '+strategy+': '+(lastError&&lastError.message?lastError.message:'požadavek selhal i po opakování.'));
 }
-async function queryPageSpeedStrategies(url,rootAllowed,skipReason='Měření vynecháno podle robots.txt.'){
+async function queryPageSpeedStrategies(url,rootAllowed,skipReason='Měření vynecháno podle robots.txt.',refresh=false){
  const results=[];
+ const pageUrl=new URL(url.origin+'/');
  for(const strategy of ['mobile','desktop']){
   if(!rootAllowed){results.push({status:'rejected',reason:new Error(skipReason)});continue;}
-  if(results.some(result=>result.status==='rejected'&&isPageSpeedQuotaError(result.reason))){
+  const limit=results.find(result=>result.refreshError?isPageSpeedQuotaError(result.refreshError):result.status==='rejected'&&isPageSpeedQuotaError(result.reason));
+  if(limit){
    // Quota prevents new requests, but must not discard a valid cached device result.
-   const cached=readCachedPageSpeed(new URL(url.origin+'/'),strategy);
-   if(cached)results.push({status:'fulfilled',value:await trackPageSpeed(Promise.resolve(cached))});
+   const cached=readCachedPageSpeed(pageUrl,strategy);
+   if(cached)results.push({status:'fulfilled',value:await trackPageSpeed(Promise.resolve(cached)),...(refresh?{refreshError:limit.refreshError??limit.reason}:{})});
    else results.push({status:'rejected',reason:new Error('Měření '+strategy+' vynecháno, protože předchozí požadavek PageSpeed narazil na omezení počtu požadavků nebo kvóty.')});
    continue;
   }
-  try{results.push({status:'fulfilled',value:await trackPageSpeed(queryPageSpeed(new URL(url.origin+'/'),strategy))});}
-  catch(reason){results.push({status:'rejected',reason});}
+  try{results.push({status:'fulfilled',value:await trackPageSpeed(queryPageSpeed(pageUrl,strategy,2,refresh))});}
+  catch(reason){
+   const cached=refresh?readCachedPageSpeed(pageUrl,strategy):null;
+   results.push(cached?{status:'fulfilled',value:cached,refreshError:reason}:{status:'rejected',reason});
+  }
  }
  return results;
 }
@@ -1466,6 +1473,7 @@ form.addEventListener('submit',async event=>{
  if(auditInProgress)return;
  const url=normalize(document.querySelector('#domain').value);
  const quickMode=document.querySelector('#auditMode').value==='quick';
+ const refreshPageSpeed=document.querySelector('#refresh-pagespeed')?.checked===true;
  const configuredLimit=Number(document.querySelector('#pageLimit').value)||6;
  const pageLimit=quickMode?Math.min(3,configuredLimit):configuredLimit;
  const excludedPaths=(document.querySelector('#excludedPaths').value||'').split(',').map(path=>path.trim()).filter(Boolean).map(path=>path.startsWith('/')?path:'/'+path);
@@ -1496,12 +1504,12 @@ form.addEventListener('submit',async event=>{
   const rootBlockedByRobots=robotsKnown&&!robotsAllowsPath(robots,'/');
   out.querySelector('.result-summary').textContent='Robots.txt je načteno nebo nedostupné. Spouštím souběžnou kontrolu homepage, DNS, registru domény a PageSpeed.';
   const pagePromise=rootAllowed?fetchReadablePage(url,'/').then(value=>({status:'fulfilled',value}),reason=>({status:'rejected',reason})):Promise.resolve({status:'fulfilled',value:''});
-  const pageSpeedPromise=queryPageSpeedStrategies(url,rootAllowed,'Měření vynecháno, protože '+robotsSkipMessage);
+  const pageSpeedPromise=queryPageSpeedStrategies(url,rootAllowed,'Měření vynecháno, protože '+robotsSkipMessage,refreshPageSpeed);
   const baseHostname=url.hostname.replace(/^www\./i,'');
   const httpVariantUrls=[...new Set(['http://'+baseHostname+'/','http://www.'+baseHostname+'/'])];
   const httpVariantPromise=quickMode?Promise.resolve(httpVariantUrls.map(address=>({url:address,status:'skipped',reason:new Error('Dodatečné měření HTTP přesměrování bylo vynecháno v rychlém režimu.')}))):pageSpeedPromise.then(pageSpeedResults=>{
-   const quotaFailure=pageSpeedResults.find(result=>result.status==='rejected'&&isPageSpeedQuotaError(result.reason));
-   if(quotaFailure)return httpVariantUrls.map(address=>({url:address,status:'rejected',reason:new Error('Kontrola HTTP varianty byla vynechána, protože Google PageSpeed dosáhl denní kvóty.')}));
+   const quotaFailure=pageSpeedResults.some(result=>result.refreshError?isPageSpeedQuotaError(result.refreshError):result.status==='rejected'&&isPageSpeedQuotaError(result.reason));
+   if(quotaFailure)return httpVariantUrls.map(address=>({url:address,status:'rejected',reason:new Error('Kontrola HTTP varianty byla vynechána, protože PageSpeed omezil počet požadavků nebo vyčerpal kvótu.')}));
    return Promise.all(httpVariantUrls.map(address=>rootAllowed?trackPageSpeed(queryPageSpeed(new URL(address),'mobile',1)).then(value=>({url:address,status:'fulfilled',value}),reason=>({url:address,status:'rejected',reason})):Promise.resolve({url:address,status:'rejected',reason:new Error('Kontrola vynechána, protože '+robotsSkipMessage)})));
   });
   const observatoryRequested=document.querySelector('#external-observatory').checked;

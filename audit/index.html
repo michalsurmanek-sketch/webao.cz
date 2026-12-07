@@ -500,7 +500,7 @@ function renderReport(host,findings,pages=[],crawlMeta={},competitors=[],brandin
  const areaHtml=areas.map(area=>{const areaDelta=comparable&&area.score!==null&&previous.areas&&Number.isFinite(previous.areas[area.name])?area.score-previous.areas[area.name]:null;return '<div class="area-score"><span>'+esc(area.name)+'<small style="display:block;color:#91a99a;font-size:11px;margin-top:4px">Váha '+area.weight+' % · '+area.measured+' z '+area.tests+' kontrol tvoří skóre'+(areaDelta===null?'':' · změna '+(areaDelta>0?'+':'')+areaDelta+' b.')+'</small></span><div class="bar"><i class="'+(area.score===null?'pending':'')+'" style="width:'+(area.score===null?0:area.score)+'%"></i></div><em>'+(area.score===null?'—':area.score+'%')+'</em></div>'}).join('');
  const reportDate=checkedAt;
  const brandHtml=(branding.company||branding.logo||branding.notes||branding.logoNote||branding.email||branding.phone)?'<div class="report-brand">'+(branding.logo?'<img src="'+esc(branding.logo)+'" alt="Logo firmy">':'')+'<div>'+(branding.company?'<strong>'+esc(branding.company)+'</strong>':'')+(branding.email?'<p><b>E-mail:</b> '+esc(branding.email)+'</p>':'')+(branding.phone?'<p><b>Telefon:</b> '+esc(branding.phone)+'</p>':'')+(branding.notes?'<p>'+esc(branding.notes)+'</p>':'')+(branding.logoNote?'<p>'+esc(branding.logoNote)+'</p>':'')+'</div></div>':'';
- window.currentAuditData={host,findings,pages,competitors,branding,checkedAt:reportDate,areas,score,grade,ruleVersion,coverage:totalWeight,crawlMeta};
+ window.currentAuditData={host,findings,pages,competitors,branding,checkedAt:reportDate,areas,score,grade,ruleVersion,comparisonScope,coverage:totalWeight,crawlMeta};
  const findingProgress=loadLocalFindingWork(host);
  const findingHtml=findings.map(item=>{
   const status=item.state||(!Number.isFinite(item.points)?'NELZE OVĚŘIT':item.ok?'V POŘÁDKU':'OPRAVIT');
@@ -551,9 +551,16 @@ function renderReport(host,findings,pages=[],crawlMeta={},competitors=[],brandin
  initRepairTemplates();
  if(typeof attachProjectSave==='function')attachProjectSave();
 }
-function buildProjectAuditReport(data){
+async function projectComparisonKey(scope){
+ if(typeof scope!=='string'||!scope)return undefined;
+ try{
+  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(scope));
+  return Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
+ }catch{return undefined}
+}
+function buildProjectAuditReport(data,comparisonKey){
  const {host,checkedAt,ruleVersion,coverage,score,grade,areas,findings,crawlMeta}=data;
- const report={host,checkedAt,ruleVersion,coverage,score,grade,areas,findings:findings.map(item=>{
+ const report={host,checkedAt,ruleVersion,comparisonKey,coverage,score,grade,areas,findings:findings.map(item=>{
   const {area,name,url,state,severity,points,detail}=item;
   const recommendation=item.action||(item.ok===false&&Number.isFinite(points)?advice(item):undefined);
   return {area,name,url,state,severity,points,detail,recommendation};
@@ -584,12 +591,17 @@ function attachProjectSave(){
  const actions=out.querySelector('.report-actions');
  actions.append(button,status);
  const auditId=crypto.randomUUID();
- button.addEventListener('click',()=>{
+ button.addEventListener('click',async()=>{
   if(window.opener.closed){status.textContent='Přehled projektů je zavřený. Otevřete audit z projektu znovu.';return}
-  const report=buildProjectAuditReport(data);
-  if(!report){status.textContent='Výsledek je příliš velký pro uložení do historie. Použijte PDF nebo CSV.';return}
   button.disabled=true;
   status.textContent='Ukládám…';
+  const comparisonKey=await projectComparisonKey(data.comparisonScope);
+  const report=buildProjectAuditReport(data,comparisonKey);
+  if(!report){
+   status.textContent='Výsledek je příliš velký pro uložení do historie. Použijte PDF nebo CSV.';
+   button.disabled=false;
+   return;
+  }
   const timeout=setTimeout(()=>complete('Přehled projektů neodpověděl. Zkontrolujte historii v původní kartě.'),30000);
   const receive=event=>{
    if(event.origin!==location.origin||event.source!==window.opener||event.data?.type!=='webao-audit-saved')return;

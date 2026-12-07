@@ -926,3 +926,36 @@ console.log('PASS: PageSpeed cache rejects future, expired and malformed timesta
  assert.equal(context.buildProjectAuditReport(expand('ě'.repeat(250000),sourceStatus.detail)),null);
  console.log('PASS: saved audits preserve provenance and recommendations within the API byte limit');
 })();
+
+(async()=>{
+ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+ const {webcrypto}=require('node:crypto');
+ const path=require('node:path');
+ const publicPage=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
+ const dashboard=fs.readFileSync(path.join(__dirname,'../dashboard/index.html'),'utf8');
+ const c=vm.createContext({crypto:webcrypto,TextEncoder});
+ vm.runInContext(publicPage.slice(publicPage.indexOf('async function projectComparisonKey('),publicPage.indexOf('function attachProjectSave(')),c);
+ vm.runInContext(dashboard.slice(dashboard.indexOf('function compareSavedAudits('),dashboard.indexOf('async function openAuditComparison(')),c);
+ const key=await c.projectComparisonKey('same measured checks');
+ assert.match(key,/^[a-f0-9]{64}$/);
+ assert.equal(key,await c.projectComparisonKey('same measured checks'));
+ assert.notEqual(key,await c.projectComparisonKey('different measured checks'));
+ assert.equal((await c.projectComparisonKey(null)),undefined);
+ const saved=c.buildProjectAuditReport({ruleVersion:'test',findings:[]},key);
+ const before={report:{...saved,score:72}};
+ const after={report:{...saved,score:85}};
+ assert.equal(c.compareSavedAudits(before,after).delta,13);
+ assert.equal(c.compareSavedAudits(after,before).delta,-13);
+ assert.equal(c.compareSavedAudits(before,before).delta,0);
+ for(const [changes,message] of [
+  [{ruleVersion:'older'},/metodiky/],
+  [{comparisonKey:undefined},/chybí údaje/],
+  [{comparisonKey:'different'},/jiný rozsah/],
+  [{score:null},/chybí skóre/],
+ ]){
+  const result=c.compareSavedAudits(before,{report:{...after.report,...changes}});
+  assert.match(result.reason,message);
+  assert.equal(result.delta,undefined);
+ }
+ console.log('PASS: comparisons only calculate a score delta for matching methodology and scope');
+})().catch(error=>{console.error(error);process.exitCode=1;});

@@ -9,6 +9,7 @@
  .printing-saved-report .saved-print-brand{display:block;font-weight:700}
  .printing-saved-report h3,.printing-saved-report h4,.printing-saved-report summary{break-after:avoid}
  .printing-saved-report .saved-summary div,.printing-saved-report .saved-areas div{break-inside:avoid}
+ .printing-saved-report .saved-finding li{break-inside:avoid}
  .printing-saved-report .saved-summary div{background:white;border:1px solid #dce4df}
 }
 </style></head><body><header><strong>WEBAO Audit</strong> · <a href="../">Veřejný audit</a></header><main><h1>Moje weby</h1><p class="muted">Spravujte projekty a sledujte vývoj jejich výsledků.</p><p id="status" role="status">Načítám přihlášení…</p><div id="signin"></div><button id="logout" hidden>Odhlásit se</button><section><h2>Nový projekt</h2><form id="add"><input name="url" type="url" placeholder="https://vas-web.cz" required disabled><input name="name" placeholder="Název projektu" maxlength="200" disabled><button disabled>Přidat web</button></form></section><section><h2>Vaše projekty</h2><div id="projects" class="muted">Po přihlášení se zobrazí vaše weby.</div></section><section id="history" hidden><h2>Historie auditů</h2><div id="chart"></div><div id="audits"></div><article id="report" class="saved-report" aria-label="Uložený report" hidden></article></section></main><script type="module">
@@ -54,14 +55,25 @@ function clearReport(){
  $('report').replaceChildren();
  $('report').hidden=true;
 }
-function printSavedReport(audit){
+function auditPrintDate(audit){
+ const date=new Date(audit.created_at*1000);
+ return Number.isFinite(date.getTime())?date.toISOString().slice(0,10):'';
+}
+function printReportButton(kind,host,audits){
+ const filenameHost=typeof host==='string'?host.replace(/[^\w.-]/g,'-'):'';
+ const title=[kind,filenameHost||'report',...audits.map(auditPrintDate).filter(Boolean)].join('-');
+ return btn('Uložit jako PDF',()=>printSavedReport(title));
+}
+function printBrand(){
+ const brand=el('p','WEBAO Audit');
+ brand.className='saved-print-brand';
+ return brand;
+}
+function printSavedReport(title){
  const body=document.body;
  if(body.classList.contains('printing-saved-report'))return;
  const closed=$('report').querySelectorAll('details:not([open])');
  const previousTitle=document.title;
- const host=typeof audit.report?.host==='string'?audit.report.host.replace(/[^\w.-]/g,'-'):'report';
- const date=new Date(audit.created_at*1000);
- const dateSuffix=Number.isFinite(date.getTime())?'-'+date.toISOString().slice(0,10):'';
  const restore=()=>{
   window.removeEventListener('afterprint',restore);
   body.classList.remove('printing-saved-report');
@@ -69,7 +81,7 @@ function printSavedReport(audit){
   for(const entry of closed)entry.open=false;
  };
  for(const entry of closed)entry.open=true;
- document.title='WEBAO-Audit-'+(host||'report')+dateSuffix;
+ document.title=title;
  body.classList.add('printing-saved-report');
  window.addEventListener('afterprint',restore,{once:true});
  try{window.print()}catch(error){restore();throw error}
@@ -90,9 +102,7 @@ function renderSavedReport(audit){
   summary.append(metric);
  }
  const report=$('report');
- const brand=el('p','WEBAO Audit');
- brand.className='saved-print-brand';
- report.replaceChildren(brand,heading,summary,btn('Uložit jako PDF',()=>printSavedReport(audit)));
+ report.replaceChildren(printBrand(),heading,summary,printReportButton('WEBAO-Audit',saved.host,[audit]));
  if(typeof saved.ruleVersion==='string'&&saved.ruleVersion)report.append(el('p','Metodika '+saved.ruleVersion));
  const sources=Array.isArray(saved.sources)?saved.sources.filter(source=>typeof source?.name==='string'):[];
  if(sources.length){
@@ -246,7 +256,10 @@ async function openAuditComparison(projectId,beforeId,afterId){
    run.append(el('dd','Vážené pokrytí: '+auditCoverage(audit.report?.coverage)));
    summary.append(run);
   }
-  output.replaceChildren(heading,el('p',explanation),summary);
+  const host=after.report?.host||before.report?.host;
+  output.replaceChildren(printBrand(),heading);
+  if(typeof host==='string'&&host)output.append(el('p',host));
+  output.append(el('p',explanation),summary,printReportButton('WEBAO-Porovnani',host,[before,after]));
   renderFindingComparison(output,before.report,after.report);
   heading.focus();
  }catch(error){

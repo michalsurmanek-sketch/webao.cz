@@ -47,7 +47,7 @@ const {chromium}=require('playwright');
   const savedAudit={id:'audit-one',created_at:1796630000,score:85,report:{
    host:'example.cz',score:85,coverage:50,ruleVersion:'fixture',comparisonKey:'new-scope',priorityFindingIndexes:[0],
    sources:[{name:'PageSpeed',status:'Uložený výsledek',detail:'Čas měření: 2026-12-07T10:00:00Z.'}],
-   findings:[{name:'Kontrola HTML',detail:'Popis v uloženém reportu.',recommendation:'Ověřte titulek.'}]
+    findings:[{name:'Kontrola HTML',detail:'Popis v uloženém reportu.',recommendation:'Ověřte titulek.'}]
   }};
   const olderAudit={id:'audit-older',created_at:1796620000,score:80,report:{
    host:'example.cz',score:80,coverage:40,ruleVersion:'fixture',comparisonKey:'older-scope',priorityFindingIndexes:[0],
@@ -108,11 +108,26 @@ const {chromium}=require('playwright');
   assert(await savedPage.getByText('Audity mají jiný rozsah změřených kontrol nebo vzorek stránek.',{exact:false}).isVisible());
   await savedPage.getByText('Přibyly (1)',{exact:true}).click();
   assert(await savedPage.getByText('Kontrola HTML',{exact:true}).isVisible());
-  await savedPage.getByText('V dalším reportu chybí (1)',{exact:true}).click();
-  assert(await savedPage.getByText('Kontrola odkazů',{exact:true}).isVisible());
+  const missingFinding=savedPage.getByText('Kontrola odkazů',{exact:true});
+  assert.equal(await missingFinding.isVisible(),false);
+  await print.click();
+  assert.match(await savedPage.title(),/^WEBAO-Porovnani-example\.cz-\d{4}-\d{2}-\d{2}-\d{4}-\d{2}-\d{2}$/);
+  await savedPage.emulateMedia({media:'print'});
+  assert.equal(await print.isVisible(),false);
+  assert.equal(await savedPage.getByText('Projekt pouze na obrazovce').isVisible(),false);
+  for(const label of ['Výchozí audit','Porovnávaný audit','Audity mají jiný rozsah','Vážené pokrytí','Kontrola HTML','Kontrola odkazů','example.cz','nedostupnému měření']){
+   assert(await savedPage.locator('#report').getByText(label,{exact:false}).first().isVisible(),label+' remains visible in comparison PDF');
+  }
+  await savedPage.pdf({path:'browser-results/saved-audit-comparison.pdf',format:'A4'});
+  await savedPage.evaluate(()=>window.dispatchEvent(new Event('afterprint')));
+  await savedPage.emulateMedia({media:'screen'});
+  assert.equal(await savedPage.title(),title);
+  assert(await savedPage.getByText('Kontrola HTML',{exact:true}).isVisible());
+  assert.equal(await missingFinding.isVisible(),false);
   assert.deepEqual(errors,[]);
   await savedPage.close();
   console.log('PASS saved audit PDF: provenance, findings, print isolation and restoration');
   console.log('PASS saved audit comparison: finding changes remain visible across different measurement scopes');
+  console.log('PASS saved audit comparison PDF: scope, both audits, findings and restoration');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

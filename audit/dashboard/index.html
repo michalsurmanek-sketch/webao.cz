@@ -1,13 +1,14 @@
 <!doctype html>
 <html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Moje weby | WEBAO Audit</title><meta name="robots" content="noindex"><style>
-*{box-sizing:border-box}body{margin:0;background:#f5f7fa;color:#17251f;font:16px system-ui,sans-serif}header{background:white;border-bottom:1px solid #ddd;padding:18px 5%}a{color:#176b43}main{max-width:1000px;margin:auto;padding:24px 16px}h1{font-size:30px}section{background:white;border:1px solid #dce4df;border-radius:16px;padding:20px;margin:16px 0}button,input{font:inherit;padding:12px;border:1px solid #b8c9bf;border-radius:9px}button{background:#176b43;color:white;cursor:pointer}button:disabled{opacity:.5;cursor:default}form{display:flex;gap:8px;flex-wrap:wrap}input{flex:1;min-width:180px}.muted{color:#58665f}.project{padding:14px 0;border-bottom:1px solid #e4e9e6;overflow-wrap:anywhere}.project button{margin:8px 8px 0 0}pre{white-space:pre-wrap;overflow-wrap:anywhere}svg{width:100%;height:auto}#status{padding:12px;background:#eef3ef;border-radius:8px}button.secondary{background:white;color:#176b43}
-</style></head><body><header><strong>WEBAO Audit</strong> · <a href="../">Veřejný audit</a></header><main><h1>Moje weby</h1><p class="muted">Spravujte projekty a sledujte vývoj jejich výsledků.</p><p id="status" role="status">Načítám přihlášení…</p><div id="signin"></div><button id="logout" hidden>Odhlásit se</button><section><h2>Nový projekt</h2><form id="add"><input name="url" type="url" placeholder="https://vas-web.cz" required disabled><input name="name" placeholder="Název projektu" maxlength="200" disabled><button disabled>Přidat web</button></form></section><section><h2>Vaše projekty</h2><div id="projects" class="muted">Po přihlášení se zobrazí vaše weby.</div></section><section id="history" hidden><h2>Historie auditů</h2><div id="chart"></div><div id="audits"></div><pre id="report" hidden></pre></section></main><script type="module">
+*{box-sizing:border-box}body{margin:0;background:#f5f7fa;color:#17251f;font:16px system-ui,sans-serif}header{background:white;border-bottom:1px solid #ddd;padding:18px 5%}a{color:#176b43}main{max-width:1000px;margin:auto;padding:24px 16px}h1{font-size:30px}section{background:white;border:1px solid #dce4df;border-radius:16px;padding:20px;margin:16px 0}button,input{font:inherit;padding:12px;border:1px solid #b8c9bf;border-radius:9px}button{background:#176b43;color:white;cursor:pointer}button:disabled{opacity:.5;cursor:default}form{display:flex;gap:8px;flex-wrap:wrap}input{flex:1;min-width:180px}.muted{color:#58665f}.project{padding:14px 0;border-bottom:1px solid #e4e9e6;overflow-wrap:anywhere}.project button{margin:8px 8px 0 0}.audit-history-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:8px 0}.saved-report{border-top:1px solid #dce4df;margin-top:16px;overflow-wrap:anywhere}.saved-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.saved-summary div{background:#eef3ef;border-radius:8px;padding:10px}.saved-summary dt{color:#58665f}.saved-summary dd,.saved-areas dd{margin:0;font-weight:600}.saved-areas div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;border-bottom:1px solid #e4e9e6;padding:6px 0}.saved-finding{border-bottom:1px solid #e4e9e6;padding:8px 0}.saved-finding summary{cursor:pointer}.saved-finding p{white-space:pre-wrap;margin:8px 0}svg{width:100%;height:auto}#status{padding:12px;background:#eef3ef;border-radius:8px}button.secondary{background:white;color:#176b43}
+</style></head><body><header><strong>WEBAO Audit</strong> · <a href="../">Veřejný audit</a></header><main><h1>Moje weby</h1><p class="muted">Spravujte projekty a sledujte vývoj jejich výsledků.</p><p id="status" role="status">Načítám přihlášení…</p><div id="signin"></div><button id="logout" hidden>Odhlásit se</button><section><h2>Nový projekt</h2><form id="add"><input name="url" type="url" placeholder="https://vas-web.cz" required disabled><input name="name" placeholder="Název projektu" maxlength="200" disabled><button disabled>Přidat web</button></form></section><section><h2>Vaše projekty</h2><div id="projects" class="muted">Po přihlášení se zobrazí vaše weby.</div></section><section id="history" hidden><h2>Historie auditů</h2><div id="chart"></div><div id="audits"></div><article id="report" class="saved-report" aria-label="Uložený report" hidden></article></section></main><script type="module">
 const API='https://webao-audit-api.michalsurmanek.workers.dev';
-let token='',active=null,reportWindow=null;const $=id=>document.getElementById(id);const status=t=>$('status').textContent=t;
+let token='',active=null,reportWindow=null,historyRequest=0,reportRequest=0;
+const $=id=>document.getElementById(id);const status=t=>$('status').textContent=t;
 async function api(path,options={}){const r=await fetch(API+path,{...options,headers:{Authorization:'Bearer '+token,...(options.body?{'Content-Type':'application/json'}:{})}});if(!r.ok)throw Error('Požadavek selhal ('+r.status+')');return r.json()}
 function el(tag,text){const n=document.createElement(tag);n.textContent=text;return n}
 function btn(text,fn){const b=el('button',text);b.type='button';b.onclick=()=>Promise.resolve().then(fn).catch(e=>status(e.message));return b}
-async function load(){const {projects}=await api('/api/projects');$('projects').replaceChildren();if(!projects.length)$('projects').append(el('p','Zatím nemáte žádný projekt.'));for(const p of projects){const row=el('div','');row.className='project';row.append(el('strong',p.name),el('p',p.url),btn('Spustit audit',()=>openAudit(p)),btn('Historie',()=>history(p.id)),btn('Odstranit',async()=>{if(!confirm('Odstranit projekt včetně auditů?'))return;await api('/api/projects/'+p.id,{method:'DELETE'});$('history').hidden=true;await load()}));$('projects').append(row)}}
+async function load(){const {projects}=await api('/api/projects');$('projects').replaceChildren();if(!projects.length)$('projects').append(el('p','Zatím nemáte žádný projekt.'));for(const p of projects){const row=el('div','');row.className='project';row.append(el('strong',p.name),el('p',p.url),btn('Spustit audit',()=>openAudit(p)),btn('Historie',()=>history(p.id)),btn('Odstranit',async()=>{if(!confirm('Odstranit projekt včetně auditů?'))return;await api('/api/projects/'+p.id,{method:'DELETE'});if(active===p.id){active=null;clearReport();$('history').hidden=true}await load()}));$('projects').append(row)}}
 function openAudit(project){
  const url=new URL('../',location.href);
  url.hash=new URLSearchParams({source:'project',domain:project.url});
@@ -27,10 +28,126 @@ window.addEventListener('message',async event=>{
  reply('');
  if(token&&reportWindow===target)await history(target.projectId).catch(error=>status(error.message));
 });
-async function history(id){active=id;const {audits}=await api('/api/projects/'+id+'/audits');if(active!==id)return;$('history').hidden=false;$('report').hidden=true;$('audits').replaceChildren();$('chart').replaceChildren();const points=audits.filter(a=>Number.isFinite(a.score)).reverse();if(points.length){const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 600 180');svg.setAttribute('role','img');svg.setAttribute('aria-label','Vývoj skóre od 0 do 100');const line=document.createElementNS(ns,'polyline');line.setAttribute('points',points.map((a,i)=>(20+560*i/Math.max(1,points.length-1))+','+(160-1.4*a.score)).join(' '));line.setAttribute('fill','none');line.setAttribute('stroke','#176b43');line.setAttribute('stroke-width','3');svg.append(line);for(let i=0;i<points.length;i++){const c=document.createElementNS(ns,'circle');c.setAttribute('cx',20+560*i/Math.max(1,points.length-1));c.setAttribute('cy',160-1.4*points[i].score);c.setAttribute('r','4');c.setAttribute('fill','#176b43');svg.append(c)}$('chart').append(svg)}if(!audits.length)$('audits').append(el('p','Zatím žádné uložené audity.'));for(const a of audits){const row=el('div',new Date(a.created_at*1000).toLocaleString('cs-CZ')+' · '+(a.score??'—')+'/100');row.append(btn('Report',async()=>{const {audit}=await api('/api/projects/'+id+'/audits/'+a.id);if(active!==id)return;$('report').textContent=JSON.stringify(audit.report,null,2);$('report').hidden=false}));$('audits').append(row)}}
+const percent=new Intl.NumberFormat('cs-CZ',{maximumFractionDigits:1});
+function auditScore(value){
+ return Number.isFinite(value)&&value>=0&&value<=100?percent.format(value)+' / 100':'Nezměřeno';
+}
+function auditDate(seconds){
+ const date=new Date(seconds*1000);
+ return Number.isFinite(seconds)&&Number.isFinite(date.getTime())?date.toLocaleString('cs-CZ'):'Datum neuvedeno';
+}
+function clearReport(){
+ reportRequest++;
+ $('report').replaceChildren();
+ $('report').hidden=true;
+}
+function renderSavedReport(audit){
+ const saved=audit.report??{};
+ const heading=el('h3',saved.host?'Uložený audit · '+saved.host:'Uložený audit');
+ heading.tabIndex=-1;
+ const coverage=Number.isFinite(saved.coverage)&&saved.coverage>=0&&saved.coverage<=100
+  ?percent.format(saved.coverage)+' % z váhy auditu':'Neuvedeno';
+ const summary=el('dl','');
+ summary.className='saved-summary';
+ for(const [label,value] of [
+  ['Uloženo',auditDate(audit.created_at)],
+  ['Skóre měřených kontrol',auditScore(saved.score??audit.score)],
+  ['Vážené pokrytí',coverage]
+ ]){
+  const metric=el('div','');
+  metric.append(el('dt',label),el('dd',value));
+  summary.append(metric);
+ }
+ const report=$('report');
+ report.replaceChildren(heading,summary);
+ if(typeof saved.ruleVersion==='string'&&saved.ruleVersion)report.append(el('p','Metodika '+saved.ruleVersion));
+ const areas=Array.isArray(saved.areas)?saved.areas.filter(area=>typeof area?.name==='string'):[];
+ if(areas.length){
+  const list=el('dl','');
+  list.className='saved-areas';
+  for(const area of areas){
+   const row=el('div','');
+   row.append(el('dt',area.name),el('dd',auditScore(area.score)));
+   list.append(row);
+  }
+  report.append(el('h4','Skóre podle oblastí'),list);
+ }
+ const findings=Array.isArray(saved.findings)?saved.findings.filter(item=>typeof item?.name==='string'):[];
+ report.append(el('h4','Nálezy ('+findings.length+')'));
+ if(!findings.length)report.append(el('p','V uloženém reportu nejsou k dispozici jednotlivé nálezy.'));
+ for(const item of findings){
+  const entry=el('details','');
+  entry.className='saved-finding';
+  const labels=[item.area,item.state,item.severity].filter(value=>typeof value==='string'&&value);
+  if(Number.isFinite(item.points))labels.push(auditScore(item.points));
+  entry.append(el('summary',item.name));
+  if(labels.length)entry.append(el('p',labels.join(' · ')));
+  if(typeof item.url==='string'&&item.url)entry.append(el('p',item.url));
+  if(typeof item.detail==='string'&&item.detail)entry.append(el('p',item.detail));
+  report.append(entry);
+ }
+ report.hidden=false;
+ heading.focus();
+}
+async function openSavedReport(projectId,auditId){
+ const request=++reportRequest;
+ const report=$('report');
+ const loading=el('p','Načítám uložený report…');
+ loading.setAttribute('role','status');
+ report.replaceChildren(loading);
+ report.hidden=false;
+ try{
+  const {audit}=await api('/api/projects/'+projectId+'/audits/'+auditId);
+  if(active===projectId&&request===reportRequest)renderSavedReport(audit);
+ }catch(error){
+  if(active===projectId&&request===reportRequest)loading.textContent=error.message;
+ }
+}
+function plotScores(audits){
+ const points=audits.filter(a=>Number.isFinite(a.score)).reverse();
+ if(!points.length)return;
+ const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
+ svg.setAttribute('viewBox','0 0 600 180');
+ svg.setAttribute('role','img');
+ svg.setAttribute('aria-label','Skóre měřených kontrol v jednotlivých auditech');
+ for(let i=0;i<points.length;i++){
+  const point=document.createElementNS(ns,'circle');
+  point.setAttribute('cx',20+560*i/Math.max(1,points.length-1));
+  point.setAttribute('cy',160-1.4*points[i].score);
+  point.setAttribute('r','4');
+  point.setAttribute('fill','#176b43');
+  svg.append(point);
+ }
+ const hint=el('p','Rozsah měření se mezi audity může lišit. Pokrytí najdete v detailu každého reportu.');
+ hint.className='muted';
+ $('chart').append(hint,svg);
+}
+async function history(id){
+ active=id;
+ const request=++historyRequest;
+ clearReport();
+ $('history').hidden=false;
+ $('chart').replaceChildren();
+ $('audits').replaceChildren(el('p','Načítám historii…'));
+ try{
+  const {audits}=await api('/api/projects/'+id+'/audits');
+  if(active!==id||request!==historyRequest)return;
+  $('audits').replaceChildren();
+  plotScores(audits);
+  if(!audits.length)$('audits').append(el('p','Zatím žádné uložené audity.'));
+  for(const audit of audits){
+   const row=el('div',auditDate(audit.created_at)+' · '+auditScore(audit.score));
+   row.className='audit-history-row';
+   row.append(btn('Otevřít report',()=>openSavedReport(id,audit.id)));
+   $('audits').append(row);
+  }
+ }catch(error){
+  if(active===id&&request===historyRequest)$('audits').replaceChildren(el('p',error.message));
+ }
+}
 $('add').onsubmit=async e=>{e.preventDefault();const data=new FormData(e.target);try{await api('/api/projects',{method:'POST',body:JSON.stringify({url:data.get('url'),name:data.get('name')||undefined})});e.target.reset();await load()}catch(e){status(e.message)}};
 function controls(enabled){for(const n of $('add').querySelectorAll('input,button'))n.disabled=!enabled}
-function logout(){token='';active=null;reportWindow=null;controls(false);$('projects').textContent='Po přihlášení se zobrazí vaše weby.';$('history').hidden=true;$('report').textContent='';$('audits').replaceChildren();$('chart').replaceChildren();$('signin').hidden=false;$('logout').hidden=true;status('Odhlášeno.');window.google?.accounts.id.disableAutoSelect()}
+function logout(){token='';active=null;reportWindow=null;controls(false);$('projects').textContent='Po přihlášení se zobrazí vaše weby.';$('history').hidden=true;clearReport();$('audits').replaceChildren();$('chart').replaceChildren();$('signin').hidden=false;$('logout').hidden=true;status('Odhlášeno.');window.google?.accounts.id.disableAutoSelect()}
 async function init(){
  try{const response=await fetch(API+'/auth/config');if(!response.ok)throw Error();const config=await response.json();if(!config.googleClientId){status('Přihlášení zatím není aktivováno.');return}
  const script=document.createElement('script');script.src='https://accounts.google.com/gsi/client';script.async=true;script.onload=()=>{google.accounts.id.initialize({client_id:config.googleClientId,auto_select:false,callback:async ({credential})=>{token=credential;try{const {user}=await api('/api/me');await load();controls(true);$('signin').hidden=true;$('logout').hidden=false;status('Přihlášeno: '+(user.email||'Google účet'))}catch(e){logout();status(e.message)}}});google.accounts.id.renderButton($('signin'),{theme:'outline',size:'large',text:'signin_with'});status('Přihlaste se přes Google.')};script.onerror=()=>status('Google přihlášení se nepodařilo načíst.');document.head.append(script);
